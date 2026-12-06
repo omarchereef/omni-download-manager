@@ -105,7 +105,7 @@ npm run dist:win          # → dist/ODM-win32-x64/ODM.exe (portable)
 npm run dist:installer    # → dist/ODM-Setup-x.y.z-x64.exe (needs NSIS: choco install nsis / apt install nsis)
 ```
 
-Pushing a tag such as `v1.3.0` runs the GitHub Action. It builds the installer, the portable zip and the extension packages, and publishes them as a release, and every installed copy of ODM is then notified.
+**Releasing:** raise `version` in `package.json` and push to `main`. The GitHub Action builds the installer, the portable zip and the extension packages, creates the tag and publishes the release (with the text from `RELEASE_NOTES.md`). Every installed copy of ODM then gets an update notification.
 
 ```
 Browser extension ──HTTP 127.0.0.1:6812──► ODM (Electron)
