@@ -455,3 +455,10 @@ html.dark .seg-ctl button.on { background: rgba(255,255,255,.08); }
 .grid { grid-auto-rows: max-content; }
 .card { content-visibility: visible; contain: none; }
 .cards-mode .grid { min-height: 0; }
+/* header tools never squeeze into each other */
+.content-head > div:first-child { min-width: 0; flex: 1; }
+.content-head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head-tools { flex: none; flex-wrap: nowrap; }
+.head-tools > * { flex-shrink: 0; }
+.head-tools .btn.sm { white-space: nowrap; }
+@media (max-width: 1100px) { .head-tools [data-open-cat] .lbl-o { display: none; } }

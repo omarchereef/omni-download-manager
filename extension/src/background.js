@@ -239,6 +239,7 @@ async function handle(msg, sender) {
       return call('/api/media-download', {
         direct: !!f.direct, url: src, formatId: f.id, convert: f.convert, ext: f.ext, size: f.size, label: f.label, height: f.height,
         kind: f.kind, title: msg.title, pageUrl, cookies: await cookiesFor(src), userAgent: navigator.userAgent, thumbnail: msg.thumbnail,
+        section: msg.section, preciseCut: msg.preciseCut, duration: msg.duration,
       });
     }
     case 'download-url': {
@@ -253,6 +254,24 @@ async function handle(msg, sender) {
         url: msg.url, fileName: msg.fileName, referrer: pageUrl, pageUrl, quick: msg.quick !== false,
         cookies: await cookiesFor(msg.url), userAgent: navigator.userAgent, category: msg.category,
       });
+    }
+    case 'screenshot': {
+      let dataUrl = msg.dataUrl;
+      if (!dataUrl) {
+        // the site blocks reading the video → capture the visible tab and crop the picture
+        const shot = await B.tabs.captureVisibleTab(sender.tab.windowId, { format: 'png' });
+        const bmp = await createImageBitmap(await (await fetch(shot)).blob());
+        const k = msg.dpr || 1, r = msg.rect;
+        const sx = Math.max(0, Math.round(r.x * k)), sy = Math.max(0, Math.round(r.y * k));
+        const sw = Math.max(1, Math.min(bmp.width - sx, Math.round(r.w * k))), sh = Math.max(1, Math.min(bmp.height - sy, Math.round(r.h * k)));
+        const cv = new OffscreenCanvas(sw, sh);
+        cv.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+        const buf = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        dataUrl = 'data:image/png;base64,' + btoa(bin);
+      }
+      return call('/api/save-image', { dataUrl, fileName: msg.fileName, pageUrl: msg.pageUrl }, 60000);
     }
     case 'extract-images': {
       let data;

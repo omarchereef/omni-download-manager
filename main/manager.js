@@ -102,6 +102,7 @@ class Manager extends EventEmitter {
     if (kind === 'media') {
       Object.assign(it, {
         formatId: o.formatId, convert: o.convert || '', ext: o.ext || 'mp4', height: o.height || 0, audioOnly: o.kindHint === 'audio' && !o.convert,
+        section: o.section && o.section.end > o.section.start ? { start: +o.section.start, end: +o.section.end } : null, preciseCut: !!o.preciseCut,
         stem: path.basename(fileName, path.extname(fileName)), cookies: o.cookies || [],
         userAgent: o.userAgent || '', sizeFixed: false,
       });

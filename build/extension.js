@@ -4,7 +4,7 @@ const pkg = require('../package.json');
 const SRC = path.join(__dirname, '../extension/src');
 const OUT = path.join(__dirname, '../extension');
 const D = path.join(__dirname, '../node_modules/@fluentui/svg-icons/icons');
-const ICONS = ['arrow_download', 'arrow_download_f', 'video', 'music_note_2', 'image', 'cube', 'checkmark', 'checkmark_circle_f', 'dismiss', 'warning', 'globe', 'open', 'plug_disconnected'];
+const ICONS = ['arrow_download', 'arrow_download_f', 'video', 'music_note_2', 'image', 'cube', 'checkmark', 'checkmark_circle_f', 'dismiss', 'warning', 'globe', 'open', 'plug_disconnected', 'camera', 'cut'];
 const icons = {};
 for (const n of ICONS) {
   const [base, f] = n.endsWith('_f') ? [n.slice(0, -2), 'filled'] : [n, 'regular'];

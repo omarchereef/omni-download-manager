@@ -1,23 +1,18 @@
-## Omni Download Manager 1.3.0 — first public release 🎉
+## Omni Download Manager 1.4.0
+
+### ✨ New
+- **📸 Video screenshot:** a camera button next to *Download this video*. It captures the frame that's showing, at the video's real resolution (not the size on screen), whether the video is paused or playing. Shots go to *Images › Screenshots*, named with the video title and timestamp.
+- **✂️ Download only a part:** in the quality panel, tick *Download only a part* and set a range on the timeline with two handles (or type the times, or press *now* to use the current frame). ODM downloads just that section, with no need to fetch the whole video. Example: 5 minutes from a 1-hour video. Size estimates update as you trim. *Precise cut* re-encodes the edges for a frame-accurate start.
+
+### 🛠 Fixes
+- The *Open folder* button in category headers no longer overlaps the sort menu.
 
 ### ⬇️ Which file should I download?
-- **`ODM-Setup-1.3.0-x64.exe`**: the installer (recommended). No administrator rights needed, and it updates itself.
-- **`ODM-1.3.0-Windows-x64-portable.zip`**: the portable version. Unzip it and run `ODM.exe`.
-- **`ODM-1.3.0-extension-…zip`**: the browser extension, for manual installation. It is also built into the app under *Options › Browser extension*.
-- **Source code**: the full project.
-
-> If Windows shows *“Windows protected your PC”*, click **More info → Run anyway**. ODM is open source but not signed with a paid certificate.
-
-### ✨ Highlights
-- Multi-connection, IDM-style download engine with pause/resume, a scheduler and a queue
-- Categories you can design yourself, plus a library of 45 ready-made ones (Photoshop, Blender, Unity, Movies, Music…)
-- Card view with real thumbnails, list view, Windows-style details panel and mouse selection box
-- *Download file info* and per-download progress windows, with a live connections map
-- Windows 11 design (Mica, Fluent icons, light and dark, your accent colour)
-- Browser extension: every video quality with sizes, image icon, Extract images, Save web page, 3D-model finder
-- Automatic update notifications from GitHub
+- **`ODM-Setup-1.4.0-x64.exe`**: the installer (recommended). Installed copies update themselves.
+- **`ODM-1.4.0-Windows-x64-portable.zip`**: the portable version.
+- **`ODM-1.4.0-extension-…zip`**: the browser extension. After updating the app, reload the extension (*Options › Browser extension*) to get the new buttons.
 
 ### 💜 Support
-ODM is free. If it helps you, a small tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)** means a lot, and so does a ⭐ on the repo.
+ODM is free. If it helps you, a tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)** means a lot.
 
 — Omar Chereef

@@ -298,17 +298,36 @@ const api = {
     notify('Web page saved', path.basename(r.zipPath));
     return { ok: true, files: r.files, failed: r.failed, path: r.zipPath };
   },
+  // screenshot of a video frame (PNG sent by the extension)
+  '/api/save-image': async (b) => {
+    const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/s.exec(b.dataUrl || '');
+    if (!m) throw new Error('No image data');
+    const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+    const dir = path.join(manager.categoryDir('image'), 'Screenshots');
+    fs.mkdirSync(dir, { recursive: true });
+    const { uniquePath } = require('./net');
+    const file = uniquePath(path.join(dir, sanitizeFileName(b.fileName || 'Screenshot') + '.' + ext));
+    fs.writeFileSync(file, Buffer.from(m[2], 'base64'));
+    manager.addCompleted({ url: b.pageUrl || '', savePath: file, category: 'image', pageUrl: b.pageUrl, description: b.description || 'Video screenshot' });
+    return { ok: true, path: file };
+  },
   '/api/media-download': (b) => {
+    if (b.direct && b.section) b.direct = false; // a part of a direct file still goes through yt-dlp
     if (b.direct) {
       return incoming({
         url: b.url, fileName: b.fileName || `${b.title || 'media'}.${b.ext || 'mp4'}`, referrer: b.pageUrl,
         pageUrl: b.pageUrl, cookies: b.cookies, userAgent: b.userAgent, size: b.size, thumbnail: b.thumbnail, showProgress: true,
       }, { quick: true });
     }
+    const clip = b.section && b.section.end > b.section.start ? b.section : null;
+    const hms = (t) => { t = Math.round(t); return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((x) => String(x).padStart(2, '0')).join('.'); };
     const payload = {
       kind: 'media', url: b.url, formatId: b.formatId, convert: b.convert, ext: b.ext, height: b.height, kindHint: b.kind,
-      fileName: `${sanitizeFileName(b.title || 'media')}.${b.ext || 'mp4'}`, size: b.size, cookies: b.cookies,
-      userAgent: b.userAgent, referrer: b.pageUrl, pageUrl: b.pageUrl, description: b.label || '', thumbnail: b.thumbnail,
+      section: clip, preciseCut: !!b.preciseCut,
+      fileName: `${sanitizeFileName(b.title || 'media')}${clip ? ` [${hms(clip.start)} - ${hms(clip.end)}]` : ''}.${b.ext || 'mp4'}`,
+      size: clip && b.duration ? Math.round((b.size || 0) * ((clip.end - clip.start) / b.duration)) : b.size, cookies: b.cookies,
+      userAgent: b.userAgent, referrer: b.pageUrl, pageUrl: b.pageUrl, thumbnail: b.thumbnail,
+      description: (b.label || '') + (clip ? ` · part ${hms(clip.start).replace(/\./g, ':')}–${hms(clip.end).replace(/\./g, ':')}` : ''),
       noProbe: true, resumable: true,
     };
     payload.category = manager.suggest(payload.fileName, '', b.size).category;

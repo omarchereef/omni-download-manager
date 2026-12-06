@@ -58,6 +58,27 @@
     .grab .hide { width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; color: rgba(255,255,255,.75); margin-left: 2px; }
     .grab .hide:hover { background: rgba(255,255,255,.2); color: #fff; }
     .grab.small { height: 26px; font-size: 11.5px; }
+    .grab .cam { width: 22px; height: 22px; border-radius: 11px; display: grid; place-items: center; margin-right: 1px; }
+    .grab .cam:hover { background: rgba(255,255,255,.22); }
+    .grab .vsep { width: 1px; height: 14px; background: rgba(255,255,255,.3); margin: 0 3px 0 1px; }
+    .flash { position: fixed; pointer-events: none; background: #fff; opacity: .75; animation: flash .35s ease-out forwards; border-radius: 4px; }
+    @keyframes flash { to { opacity: 0; } }
+    .clip { border-top: 1px solid rgba(255,255,255,.08); padding: 8px 12px 10px; }
+    .clip-t { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: rgba(255,255,255,.9); }
+    .clip-t input, .clip-p input { accent-color: #4cc2ff; width: 15px; height: 15px; margin: 0; }
+    .clip-ui { margin-top: 10px; }
+    .tl { position: relative; height: 30px; border-radius: 6px; background: rgba(255,255,255,.08); cursor: pointer; touch-action: none; }
+    .tl-sel { position: absolute; top: 0; bottom: 0; background: rgba(76,194,255,.28); border-top: 2px solid #4cc2ff; border-bottom: 2px solid #4cc2ff; }
+    .tl-play { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; border-radius: 1px; box-shadow: 0 0 4px rgba(0,0,0,.6); pointer-events: none; }
+    .h { position: absolute; top: -4px; bottom: -4px; width: 12px; margin-left: -6px; border-radius: 4px; background: #4cc2ff; cursor: ew-resize; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+    .h::after { content: ""; position: absolute; left: 5px; top: 9px; bottom: 9px; width: 2px; background: rgba(0,0,0,.45); border-radius: 1px; }
+    .tl-row { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 12px; }
+    .tm { width: 62px; min-width: 0; height: 28px; border-radius: 5px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.25); color: #fff; font: 11.5px/1 "Cascadia Code", Consolas, monospace; text-align: center; outline: none; }
+    .tm:focus { border-color: #4cc2ff; }
+    .now { height: 28px; padding: 0 6px; border-radius: 5px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.85); display: grid; place-items: center; cursor: pointer; font-size: 11px; white-space: nowrap; }
+    .now:hover { background: rgba(255,255,255,.16); }
+    .len { flex: 1; text-align: center; color: #7fd4ff; font-weight: 600; }
+    .clip-p { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: rgba(255,255,255,.65); cursor: pointer; }
     .panel {
       position: fixed; pointer-events: auto; width: 330px; max-height: 420px; display: flex; flex-direction: column; color: #fff;
       background: rgba(32, 32, 36, .94); backdrop-filter: blur(24px) saturate(1.4); border: 1px solid rgba(255,255,255,.1);
@@ -165,12 +186,14 @@
     const kind = el.tagName === 'VIDEO' ? 'video' : 'audio';
     const btn = document.createElement('div');
     btn.className = 'grab' + (kind === 'audio' ? ' small' : '');
-    btn.innerHTML = `<span class="logo">${ic('arrow_download_f', 13)}</span><span class="lbl">${kind === 'audio' ? 'Download audio' : 'Download this video'}</span><span class="hide" title="Hide for this video">${ic('dismiss', 12)}</span>`;
+    btn.innerHTML = `${kind === 'video' ? `<span class="cam" title="Screenshot of this frame">${ic('camera', 14)}</span><span class="vsep"></span>` : ''}<span class="logo">${ic('arrow_download_f', 13)}</span><span class="lbl">${kind === 'audio' ? 'Download audio' : 'Download this video'}</span><span class="hide" title="Hide for this video">${ic('dismiss', 12)}</span>`;
     btn.style.display = 'none';
     const st = { btn, kind, seen: 0, played: !el.paused };
     btn.addEventListener('click', (e) => {
       e.stopPropagation(); e.preventDefault();
-      if (e.composedPath().some((n) => n.classList && n.classList.contains('hide'))) { st.hidden = true; st.btn.style.display = 'none'; if (openPanel && openPanel.el === el) closePanel(); return; }
+      const path = e.composedPath();
+      if (path.some((n) => n.classList && n.classList.contains('hide'))) { st.hidden = true; st.btn.style.display = 'none'; if (openPanel && openPanel.el === el) closePanel(); return; }
+      if (path.some((n) => n.classList && n.classList.contains('cam'))) { takeShot(el); return; }
       togglePanel(el, st);
     });
     btn.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -294,20 +317,77 @@
     const row = (f, i) => `<div class="f" data-i="${i}">${ic(f.kind === 'audio' ? 'music_note_2' : 'video')}<span class="q">${esc(f.label)}</span>${f.tag ? `<span class="tag">${esc(f.tag)}</span>` : ''}
       <span class="ext">${esc((f.ext || '').toUpperCase())}</span><span class="sz">${f.size ? (f.approx ? '≈' : '') + fmtBytes(f.size) : ''}</span><span class="dl">${ic('arrow_download')}</span></div>`;
     const all = [...vids, ...auds];
+    const D = r.duration || (isFinite(el.duration) ? el.duration : 0);
     node.innerHTML = head(r.title, r.thumbnail) + `<div class="pb">
       ${vids.length ? `<div class="sec">Video</div>${vids.map((f) => row(f, all.indexOf(f))).join('')}` : ''}
       ${auds.length ? `<div class="sec">Audio</div>${auds.map((f) => row(f, all.indexOf(f))).join('')}` : ''}
       ${!all.length ? '<div class="msg">No matching formats.</div>' : ''}
-      </div><div class="pf">${ic('arrow_download', 12)} Omni Download Manager</div>`;
+      </div>
+      ${D > 2 ? `<div class="clip"><label class="clip-t"><input type="checkbox" data-clip> ${ic('cut', 14)} Download only a part</label>
+        <div class="clip-ui" hidden>
+          <div class="tl" data-tl><div class="tl-sel"></div><div class="tl-play"></div><div class="h" data-h="s" title="Start"></div><div class="h" data-h="e" title="End"></div></div>
+          <div class="tl-row"><input class="tm" data-tm="s" spellcheck="false"><span class="now" data-now="s" title="Start at the current frame">⟵ now</span>
+            <span class="len"></span><span class="now" data-now="e" title="End at the current frame">now ⟶</span><input class="tm" data-tm="e" spellcheck="false"></div>
+          <label class="clip-p"><input type="checkbox" data-precise> Precise cut (slower, re-encodes the edges)</label>
+        </div></div>` : ''}
+      <div class="pf">${ic('arrow_download', 12)} Omni Download Manager</div>`;
     node.querySelector('[data-x]').onclick = closePanel;
+    // ----- part of the video: timeline with two handles -----
+    const clip = { on: false, s: 0, e: D };
+    const cb = node.querySelector('[data-clip]');
+    if (cb) {
+      const ui = node.querySelector('.clip-ui'), tl = node.querySelector('[data-tl]');
+      const pct = (t) => (Math.max(0, Math.min(D, t)) / D) * 100;
+      const sizes = () => node.querySelectorAll('[data-i]').forEach((rowEl) => {
+        const f = all[+rowEl.dataset.i];
+        const k = clip.on ? (clip.e - clip.s) / D : 1;
+        rowEl.querySelector('.sz').textContent = f.size ? '≈' + fmtBytes(f.size * k) : '';
+      });
+      const draw = () => {
+        tl.querySelector('.tl-sel').style.cssText = `left:${pct(clip.s)}%;width:${pct(clip.e) - pct(clip.s)}%`;
+        tl.querySelector('[data-h="s"]').style.left = pct(clip.s) + '%';
+        tl.querySelector('[data-h="e"]').style.left = pct(clip.e) + '%';
+        tl.querySelector('.tl-play').style.left = pct(el.currentTime) + '%';
+        if (document.activeElement !== node.querySelector('[data-tm="s"]')) node.querySelector('[data-tm="s"]').value = clock(clip.s);
+        if (document.activeElement !== node.querySelector('[data-tm="e"]')) node.querySelector('[data-tm="e"]').value = clock(clip.e);
+        node.querySelector('.len').textContent = clock(clip.e - clip.s);
+        sizes();
+      };
+      const set = (which, t) => {
+        t = Math.max(0, Math.min(D, t));
+        if (which === 's') clip.s = Math.min(t, clip.e - 1); else clip.e = Math.max(t, clip.s + 1);
+        draw();
+      };
+      cb.onchange = () => {
+        clip.on = cb.checked; ui.hidden = !cb.checked;
+        if (clip.on && clip.s === 0 && clip.e === D && el.currentTime > 0) { clip.s = Math.max(0, el.currentTime); clip.e = Math.min(D, clip.s + Math.min(60, D - clip.s)); if (clip.e - clip.s < 1) { clip.s = 0; clip.e = D; } }
+        draw(); placePanel(st.btn);
+      };
+      let drag = null;
+      tl.addEventListener('pointerdown', (e) => {
+        const r = tl.getBoundingClientRect();
+        const t = ((e.clientX - r.left) / r.width) * D;
+        drag = e.target.dataset.h || (Math.abs(t - clip.s) < Math.abs(t - clip.e) ? 's' : 'e');
+        tl.setPointerCapture(e.pointerId);
+        set(drag, t);
+      });
+      tl.addEventListener('pointermove', (e) => { if (!drag) return; const r = tl.getBoundingClientRect(); set(drag, ((e.clientX - r.left) / r.width) * D); });
+      tl.addEventListener('pointerup', () => { if (drag) { try { el.currentTime = drag === 's' ? clip.s : Math.max(clip.s, clip.e - 2); } catch {} } drag = null; });
+      node.querySelectorAll('[data-now]').forEach((b) => (b.onclick = () => set(b.dataset.now, el.currentTime)));
+      node.querySelectorAll('[data-tm]').forEach((inp) => (inp.onchange = () => { const t = parseClock(inp.value); if (!isNaN(t)) set(inp.dataset.tm, t); else draw(); }));
+      const tick = () => { if (openPanel && openPanel.node === node) { if (clip.on) tl.querySelector('.tl-play').style.left = pct(el.currentTime) + '%'; requestAnimationFrame(tick); } };
+      requestAnimationFrame(tick);
+    }
     node.querySelectorAll('[data-i]').forEach((rowEl) => (rowEl.onclick = async () => {
       const f = all[+rowEl.dataset.i];
       rowEl.querySelector('.dl').innerHTML = '<div class="spin" style="width:14px;height:14px"></div>';
-      const res = await send({ type: 'download-format', format: f, title: r.title, source: r.source, pageUrl: st.pageUrl || location.href, thumbnail: r.thumbnail });
+      const part = clip.on ? { start: clip.s, end: clip.e } : null;
+      const res = await send({ type: 'download-format', format: f, title: r.title, source: r.source, pageUrl: st.pageUrl || location.href, thumbnail: r.thumbnail,
+        section: part, preciseCut: !!(node.querySelector('[data-precise]') || {}).checked, duration: D });
       if (res && !res.error) {
         rowEl.classList.add('sent');
         rowEl.querySelector('.dl').innerHTML = ic('checkmark');
-        toast(`Sent to ODM — ${f.label}`);
+        toast(`Sent to ODM — ${f.label}${part ? ` · ${clock(part.start)}–${clock(part.end)}` : ''}`);
         setTimeout(closePanel, 900);
       } else {
         rowEl.querySelector('.dl').innerHTML = ic('warning');
@@ -315,6 +395,49 @@
       }
     }));
     placePanel(st.btn);
+  }
+
+  // ---------- video frame screenshot ----------
+  const clock = (t, sep = ':') => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return [h, m, x].map((v) => String(v).padStart(2, '0')).join(sep); };
+  const parseClock = (v) => { const p = String(v).trim().split(':').map(Number); if (p.some(isNaN)) return NaN; return p.reduce((a, b) => a * 60 + b, 0); };
+  // where the picture really is inside the <video> box (letterboxing removed)
+  function pictureRect(el) {
+    const r = el.getBoundingClientRect();
+    const vw = el.videoWidth, vh = el.videoHeight;
+    if (!vw || !vh) return { x: r.left, y: r.top, w: r.width, h: r.height };
+    const s = Math.min(r.width / vw, r.height / vh);
+    const w = vw * s, h = vh * s;
+    return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h };
+  }
+  async function takeShot(el) {
+    const t = el.currentTime;
+    let dataUrl = null;
+    // full quality: the decoded frame itself (works unless the site blocks it)
+    try {
+      if (el.videoWidth) {
+        const c = document.createElement('canvas');
+        c.width = el.videoWidth; c.height = el.videoHeight;
+        c.getContext('2d').drawImage(el, 0, 0);
+        dataUrl = c.toDataURL('image/png');
+      }
+    } catch { dataUrl = null; }
+    const pr = pictureRect(el);
+    let rect = null;
+    if (!dataUrl) {
+      // protected video: capture what's on screen instead (our buttons hidden for a moment)
+      L.style.visibility = 'hidden';
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      rect = pr;
+    }
+    const base = (document.title || 'Video').replace(/\s*[-|–]\s*YouTube$/i, '').slice(0, 80);
+    const res = await send({ type: 'screenshot', dataUrl, rect, dpr: devicePixelRatio, fileName: `${base} - ${clock(t, '.')}`, pageUrl: location.href });
+    L.style.visibility = '';
+    const f = document.createElement('div');
+    f.className = 'flash';
+    Object.assign(f.style, { left: pr.x + 'px', top: pr.y + 'px', width: pr.w + 'px', height: pr.h + 'px' });
+    L.appendChild(f); setTimeout(() => f.remove(), 400);
+    if (res && !res.error) toast(`Screenshot saved — ${clock(t)}${rect ? '' : ` · ${el.videoWidth}×${el.videoHeight}`}`);
+    else toast(res && res.offline ? 'ODM isn’t running' : (res && res.error) || 'Screenshot failed');
   }
 
   // ---------- image icon ----------

@@ -189,6 +189,11 @@ class MediaTask extends EventEmitter {
       '-o', path.join(it.dir, stem + '.%(ext)s'),
     ];
     if (this.opts.limitBps) args.push('-r', String(this.opts.limitBps));
+    // only part of the video: yt-dlp fetches just that time range
+    if (it.section && it.section.end > it.section.start) {
+      args.push('--download-sections', `*${it.section.start.toFixed(2)}-${it.section.end.toFixed(2)}`);
+      if (it.preciseCut) args.push('--force-keyframes-at-cuts');
+    }
     // chosen format first, then the closest equivalent (format ids can differ between page and stream URLs)
     const h = parseInt(it.height, 10) || 0;
     const fallback = h ? `bv*[height<=${h}]+ba/b[height<=${h}]/bv*+ba/b` : 'bv*+ba/b';

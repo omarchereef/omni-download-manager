@@ -76,6 +76,8 @@ ODM checks this repository's releases and **notifies you when a new version is o
 For **Chrome, Edge, Opera / Opera GX, Brave, Vivaldi** and **Firefox**. Install it from *Options › Browser extension*.
 
 - **Download this video:** a frosted-glass button just above any video. It lists **every quality with its size** (4K, 1080p60, 720p…), plus MP3 and the original audio. It works with YouTube, Instagram, Facebook, TikTok, X and thousands of other sites.
+- **Download only a part:** trim a range on a timeline (e.g. 5 minutes out of a 1-hour video), and ODM downloads just that section.
+- **Frame screenshot:** a camera button saves the current frame at the video's full resolution, paused or playing.
 - **Images:** a small download icon when you hover an image (always the highest resolution).
 - **Extract images:** see every image on a page, including CSS backgrounds and lazy-loaded ones, filter them, pick some, and download them into a folder named after the page.
 - **Save web page:** saves the page with its HTML, CSS, JS, images and fonts as a ZIP that works offline.

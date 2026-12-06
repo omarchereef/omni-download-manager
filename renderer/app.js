@@ -138,7 +138,7 @@ function renderHead() {
   const cards = S.layout === 'cards';
   $('#head-tools').innerHTML = `
     ${S.view === 'queue' ? `<span class="chip ${S.queueRunning ? 'q' : ''}">${S.queueRunning ? 'Running' : 'Stopped'}</span>` : ''}
-    ${CAT[S.view] && S.view !== 'all' ? `<button class="btn sm" data-open-cat="${S.view}">${icon('folder_open')} Open folder</button>` : ''}
+    ${CAT[S.view] && S.view !== 'all' ? `<button class="btn sm" data-open-cat="${S.view}" title="Open folder">${icon('folder_open')}<span class="lbl-o">Open folder</span></button>` : ''}
     <select class="input sortsel" id="sortsel" title="Sort by">${SORTS.map(([k, l]) => `<option value="${k}" ${S.sort.key === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
     <button class="ib" id="sortdir" title="${S.sort.dir > 0 ? 'Ascending' : 'Descending'}" style="border:1px solid var(--control-stroke);background:var(--control)">${icon('arrow_sort')}</button>
     <div class="seg-ctl"><button data-layout="list" class="${cards ? '' : 'on'}" title="List view">${icon('text_bullet_list_square')}</button><button data-layout="cards" class="${cards ? 'on' : ''}" title="Card view">${icon('board')}</button></div>`;

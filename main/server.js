@@ -20,7 +20,7 @@ function startServer(port, handlers) {
       let body = {};
       if (req.method === 'POST') {
         let raw = '';
-        for await (const c of req) { raw += c; if (raw.length > 5e6) throw new Error('Body too large'); }
+        for await (const c of req) { raw += c; if (raw.length > 120e6) throw new Error('Body too large'); }
         body = raw ? JSON.parse(raw) : {};
       }
       const route = req.url.split('?')[0];
