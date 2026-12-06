@@ -451,3 +451,7 @@ html.dark .seg-ctl button.on { background: rgba(255,255,255,.08); }
 .notes { white-space: pre-wrap; font-size: 13px; color: var(--text-2); background: var(--card); border: 1px solid var(--stroke); border-radius: 6px; padding: 12px 14px; max-height: 220px; overflow-y: auto; user-select: text; }
 
 .support-dlg p.sig { font-size: 13px; color: var(--text); font-style: italic; margin-top: 14px; }
+/* cards keep their full height (never squeezed when the details panel opens) */
+.grid { grid-auto-rows: max-content; }
+.card { content-visibility: visible; contain: none; }
+.cards-mode .grid { min-height: 0; }

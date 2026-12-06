@@ -67,7 +67,8 @@ class Manager extends EventEmitter {
     const root = this.settings.downloadRoot;
     if (!this.settings.useCategoryFolders) return root;
     const c = (this.settings.categories || []).find((x) => x.id === catId);
-    return path.resolve(root, c ? c.folder : 'Other'); // a folder can also be an absolute path
+    const P = process.env.ODM_WINPATHS ? path.win32 : path; // (screenshots made on Linux show Windows paths)
+    return P.resolve(root, c ? c.folder : 'Other'); // a folder can also be an absolute path
   }
 
   // Where a file would go — used by the "new download" dialog too.
@@ -313,7 +314,7 @@ class Manager extends EventEmitter {
     const remaining = it.size > 0 ? it.size - downloaded : 0;
     const eta = t && t.eta > 0 ? t.eta : (speed > 0 && remaining > 0 ? remaining / speed : 0);
     return {
-      id: it.id, kind: it.kind, url: it.url, fileName: it.fileName, savePath: it.savePath, dir: path.dirname(it.savePath),
+      id: it.id, kind: it.kind, url: it.url, fileName: it.fileName, savePath: it.savePath, dir: it.dir || path.dirname(it.savePath),
       category: it.category, size: it.size, downloaded, status: it.status, error: it.error,
       created: it.created, completedAt: it.completedAt, resumable: it.resumable || it.kind === 'media',
       speed, eta, inQueue: !!it.inQueue, thumbnail: it.thumbnail || '', mime: it.mime || '',

@@ -82,7 +82,7 @@ For **Chrome, Edge, Opera / Opera GX, Brave, Vivaldi** and **Firefox**. Install 
 - **3D models:** a floating bubble when a page contains GLB, GLTF, FBX, OBJ, STL or USDZ files.
 - **Catches browser downloads** and sends them to ODM.
 
-<p align="center"><img src="docs/screenshot-extract.png" width="66%" alt="Extract images"> <img src="docs/screenshot-popup.png" width="28%" alt="Extension popup"></p>
+<p align="center"><img src="docs/screenshot-popup.png" width="30%" alt="Extension popup"></p>
 
 Video sites are handled by the free, open-source **yt-dlp**, **FFmpeg** and **Deno**, which ODM downloads on first use. DRM-protected services (Netflix and similar) can't be downloaded.
 

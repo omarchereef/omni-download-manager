@@ -561,6 +561,8 @@ if (process.env.ODM_SHOT) {
       let n = 0;
       for (const w of BrowserWindow.getAllWindows()) {
         if (w === win || !w.isVisible()) continue;
+        if (process.env.ODM_JSW) await w.webContents.executeJavaScript(process.env.ODM_JSW).catch(() => {});
+        await new Promise((r) => setTimeout(r, 150));
         const im = await w.webContents.capturePage();
         fs.writeFileSync(process.env.ODM_SHOT.replace(/\.png$/, `-w${++n}.png`), im.toPNG());
       }
