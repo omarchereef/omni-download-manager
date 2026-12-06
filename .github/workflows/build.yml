@@ -36,11 +36,23 @@ jobs:
       - name: Build ODM (portable)
         if: steps.ver.outputs.skip == 'false'
         run: npm run dist:win
+      - name: Install NSIS
+        if: steps.ver.outputs.skip == 'false'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          Get-ChildItem "C:\Program Files (x86)\NSIS" -Filter makensis.exe | Select-Object FullName
       - name: Build installer (NSIS, per-user, no admin rights)
         if: steps.ver.outputs.skip == 'false'
+        shell: pwsh
         run: |
-          choco install nsis -y --no-progress
-          node build/make-installer.js
+          $out = node build/make-installer.js 2>&1 | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (($out -split "`r?`n") | Select-Object -Last 30) -join '%0A'
+            Write-Output "::error title=makensis::$tail"
+            exit 1
+          }
       - name: Package portable build and extensions
         if: steps.ver.outputs.skip == 'false'
         shell: pwsh
