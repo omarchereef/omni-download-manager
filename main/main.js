@@ -323,7 +323,7 @@ const api = {
     const hms = (t) => { t = Math.round(t); return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((x) => String(x).padStart(2, '0')).join('.'); };
     const payload = {
       kind: 'media', url: b.url, formatId: b.formatId, convert: b.convert, ext: b.ext, height: b.height, kindHint: b.kind,
-      section: clip, preciseCut: !!b.preciseCut,
+      section: clip, preciseCut: b.preciseCut !== false,
       fileName: `${sanitizeFileName(b.title || 'media')}${clip ? ` [${hms(clip.start)} - ${hms(clip.end)}]` : ''}.${b.ext || 'mp4'}`,
       size: clip && b.duration ? Math.round((b.size || 0) * ((clip.end - clip.start) / b.duration)) : b.size, cookies: b.cookies,
       userAgent: b.userAgent, referrer: b.pageUrl, pageUrl: b.pageUrl, thumbnail: b.thumbnail,

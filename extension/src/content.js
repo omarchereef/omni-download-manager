@@ -328,7 +328,7 @@
           <div class="tl" data-tl><div class="tl-sel"></div><div class="tl-play"></div><div class="h" data-h="s" title="Start"></div><div class="h" data-h="e" title="End"></div></div>
           <div class="tl-row"><input class="tm" data-tm="s" spellcheck="false"><span class="now" data-now="s" title="Start at the current frame">⟵ now</span>
             <span class="len"></span><span class="now" data-now="e" title="End at the current frame">now ⟶</span><input class="tm" data-tm="e" spellcheck="false"></div>
-          <label class="clip-p"><input type="checkbox" data-precise> Precise cut (slower, re-encodes the edges)</label>
+          <label class="clip-p" title="Without re-encoding the clip is ready faster, but it starts between keyframes, so the first seconds can look blocky."><input type="checkbox" data-fast> Fast cut — no re-encoding (first seconds may look blocky)</label>
         </div></div>` : ''}
       <div class="pf">${ic('arrow_download', 12)} Omni Download Manager</div>`;
     node.querySelector('[data-x]').onclick = closePanel;
@@ -383,7 +383,7 @@
       rowEl.querySelector('.dl').innerHTML = '<div class="spin" style="width:14px;height:14px"></div>';
       const part = clip.on ? { start: clip.s, end: clip.e } : null;
       const res = await send({ type: 'download-format', format: f, title: r.title, source: r.source, pageUrl: st.pageUrl || location.href, thumbnail: r.thumbnail,
-        section: part, preciseCut: !!(node.querySelector('[data-precise]') || {}).checked, duration: D });
+        section: part, preciseCut: !(node.querySelector('[data-fast]') || {}).checked, duration: D });
       if (res && !res.error) {
         rowEl.classList.add('sent');
         rowEl.querySelector('.dl').innerHTML = ic('checkmark');

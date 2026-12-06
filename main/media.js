@@ -190,9 +190,19 @@ class MediaTask extends EventEmitter {
     ];
     if (this.opts.limitBps) args.push('-r', String(this.opts.limitBps));
     // only part of the video: yt-dlp fetches just that time range
-    if (it.section && it.section.end > it.section.start) {
+    const clipLen = it.section && it.section.end > it.section.start ? it.section.end - it.section.start : 0;
+    if (clipLen) {
       args.push('--download-sections', `*${it.section.start.toFixed(2)}-${it.section.end.toFixed(2)}`);
-      if (it.preciseCut) args.push('--force-keyframes-at-cuts');
+      // ffmpeg does this part, and it reports its progress (time written) instead of yt-dlp
+      const ff = ['-progress', 'pipe:1', '-nostats'];
+      const isVideo = !it.audioOnly && it.convert !== 'mp3';
+      if (isVideo && it.preciseCut !== false) {
+        // re-encode so the clip starts on a clean frame (a plain copy starts mid-GOP → blocky first seconds)
+        args.push('--force-keyframes-at-cuts');
+        if (it.ext === 'webm') ff.unshift('-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1', '-crf', '30', '-b:v', '0', '-c:a', 'libopus', '-b:a', '160k');
+        else ff.unshift('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k');
+      }
+      args.push('--downloader-args', 'ffmpeg_o:' + ff.join(' '));
     }
     // chosen format first, then the closest equivalent (format ids can differ between page and stream URLs)
     const h = parseInt(it.height, 10) || 0;
@@ -207,6 +217,7 @@ class MediaTask extends EventEmitter {
 
     // When video and audio are fetched separately we add up both phases.
     let phaseBase = 0, lastDl = 0, lastTotal = 0;
+    let ffT0 = 0, ffBytes = 0;
     const p = (this.proc = spawn(tools.ytdlp, args, { windowsHide: true, env: UTF8_ENV }));
     p.stdout.setEncoding('utf8');
     p.stderr.setEncoding('utf8');
@@ -225,6 +236,22 @@ class MediaTask extends EventEmitter {
         this.eta = parseFloat(eta) || 0;
         if (it.status !== 'downloading') { it.status = 'downloading'; this.emit('update'); }
         this.emit('progress');
+      } else if (clipLen && line.startsWith('out_time_us=')) {
+        // part of a video: progress = time written / length of the part
+        const t = (parseInt(line.slice(12), 10) || 0) / 1e6;
+        const frac = Math.max(0, Math.min(0.995, t / clipLen));
+        const now = Date.now();
+        if (!ffT0) ffT0 = now;
+        const el = (now - ffT0) / 1000;
+        if (!it.size) it.size = 0;
+        it.downloaded = Math.round(frac * (it.size || 0));
+        it.clipProgress = frac;
+        this.speed = el > 0.5 ? (ffBytes || it.downloaded) / el : 0;
+        this.eta = frac > 0.01 && el > 1 ? (el / frac) * (1 - frac) : 0;
+        if (it.status !== 'downloading') { it.status = 'downloading'; this.emit('update'); }
+        this.emit('progress');
+      } else if (clipLen && line.startsWith('total_size=')) {
+        ffBytes = parseInt(line.slice(11), 10) || ffBytes;
       } else if (line.startsWith('ODMF ')) {
         it.savePath = line.slice(5).trim();
         it.fileName = path.basename(it.savePath);
