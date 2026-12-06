@@ -78,7 +78,7 @@ function renderCommands() {
     b('scheduler', 'calendar_clock', 'Scheduler'),
     '<span class="sep"></span>',
     b('options', 'settings', 'Options'),
-    `<button class="cmd support" data-cmd="support" title="Support ODM">${icon('heart_f', 'tint-heart')}</button>`,
+    `<button class="cmd support" data-cmd="support" title="Support ODM">${icon('heart_f', 'tint-heart')}<span class="lbl-s">Support</span></button>`,
     S.update ? `<button class="cmd upd" data-cmd="update" title="Update available">${icon('arrow_download')}<span class="lbl">Update ${esc(S.update.version)}</span></button>` : '',
   ].join('');
 }
@@ -986,7 +986,7 @@ const PANES = {
   },
   about(p) {
     p.innerHTML = `<div style="display:flex;gap:18px;align-items:center;margin-bottom:18px"><img src="../assets/icon.png" style="width:72px;height:72px">
-      <div><h3 style="margin:0">Omni Download Manager</h3><div style="color:var(--text-2)">Version ${esc(S.version)} · made by Omar</div></div></div>
+      <div><h3 style="margin:0">Omni Download Manager</h3><div style="color:var(--text-2)">Version ${esc(S.version)} · created by <b>Omar Chereef</b></div></div></div>
       <p style="color:var(--text-2)">Fast multi-connection downloads, smart folders, a scheduler and browser integration, in a Windows 11 style app. Free and open source.</p>
       <div class="row2" style="margin:4px 0 8px"><button class="btn accent" id="ab-sup">${icon('heart_f')} Support ODM</button>${S.repo ? `<button class="btn" id="ab-gh">${icon('star')} GitHub</button>` : ''}</div>
       <h4>Built with</h4><p style="color:var(--text-2);font-size:13px">Electron · yt-dlp · FFmpeg · Deno · Fluent UI System Icons (MIT)</p>
@@ -1005,6 +1005,7 @@ function supportDialog() {
       <p>Omni Download Manager is free and open source. I build it in my spare time — design, code and late nights.</p>
       <p>If it saves you time, you can support its development with a small tip on <b>Ba9chich</b>. Every bit helps me keep improving it and making new free tools.</p>
       <p class="muted">Can't donate? A star on GitHub or sharing ODM with a friend helps a lot too.</p>
+      <p class="sig">— Omar Chereef, creator of ODM</p>
     </div>
     <div class="dfoot">${S.repo ? `<button class="btn left ghost" data-gh>${icon('star')} Star on GitHub</button>` : ''}
       <button class="btn accent" data-tip>${icon('heart_f')} Support me on Ba9chich</button><button class="btn" data-close>Maybe later</button></div>`, { xbutton: true });

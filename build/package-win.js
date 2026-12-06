@@ -19,11 +19,11 @@ packager({
   executableName: 'ODM',
   icon: path.join(ROOT, 'assets', 'icon.ico'),
   appVersion: pkg.version,
-  appCopyright: `© ${new Date().getFullYear()} Omar`,
+  appCopyright: `© ${new Date().getFullYear()} Omar Chereef`,
   extraResource: [stage],
   asar: true,
   prune: true,
-  win32metadata: { CompanyName: 'Omar', FileDescription: 'Omni Download Manager', ProductName: 'Omni Download Manager', InternalName: 'ODM', OriginalFilename: 'ODM.exe' },
+  win32metadata: { CompanyName: 'Omar Chereef', FileDescription: 'Omni Download Manager', ProductName: 'Omni Download Manager', InternalName: 'ODM', OriginalFilename: 'ODM.exe' },
   ignore: [/^\/(dist|build|extension|test|docs|\.github)(\/|$)/, /^\/node_modules\/@fluentui/, /\.md$/, /^\/\.git/],
 }).then((p) => {
   // keep only a few UI languages of Chromium (saves ~45 MB)

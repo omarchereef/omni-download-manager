@@ -1,9 +1,12 @@
-name: Build Windows release
+name: Build & release ODM
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -13,18 +16,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
-      - run: npm run dist:win
+      - name: Build ODM (portable)
+        run: npm run dist:win
       - name: Build installer (NSIS, per-user, no admin rights)
         run: |
           choco install nsis -y --no-progress
           node build/make-installer.js
-      - name: Zip portable build and extensions
+      - name: Package portable build and extensions
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/ODM-win32-x64/* -DestinationPath dist/ODM-portable-win-x64.zip
-          Compress-Archive -Path extension/chromium/* -DestinationPath dist/ODM-extension-chromium.zip
-          Compress-Archive -Path extension/firefox/* -DestinationPath dist/ODM-extension-firefox.zip
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          Rename-Item dist/ODM-win32-x64 "Omni Download Manager"
+          Compress-Archive -Path "dist/Omni Download Manager" -DestinationPath "dist/ODM-$v-Windows-x64-portable.zip"
+          Compress-Archive -Path extension/chromium/* -DestinationPath "dist/ODM-$v-extension-chrome-edge-opera.zip"
+          Compress-Archive -Path extension/firefox/* -DestinationPath "dist/ODM-$v-extension-firefox.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ODM-windows
@@ -35,6 +42,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          name: Omni Download Manager ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
           files: |
             dist/ODM-Setup-*.exe
             dist/*.zip

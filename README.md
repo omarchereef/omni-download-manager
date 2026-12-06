@@ -1,103 +1,102 @@
-<p align="center"><img src="docs/icon.png" width="112" alt="ODM logo"></p>
-<h1 align="center">Omni Download Manager (ODM)</h1>
-<p align="center">A fast, modern download manager for Windows with a Windows 11 design, smart folders, a scheduler and a browser extension that downloads videos, audio, images and 3D models from any site.</p>
+<p align="center"><img src="docs/icon.png" width="120" alt="ODM logo"></p>
+<h1 align="center">Omni Download Manager</h1>
+<p align="center"><b>A modern, fast, open-source download manager for Windows, designed for creators.</b><br>
+Multi-connection downloads · smart categories · card view with previews · videos, audio, images and 3D models from any site.</p>
 
 <p align="center">
-  <img src="docs/screenshot-cards.png" width="49%" alt="Card view with previews">
-  <img src="docs/screenshot-list.png" width="49%" alt="List view with details">
+  <a href="https://github.com/OMC13/omni-download-manager/releases/latest"><img src="https://img.shields.io/github/v/release/OMC13/omni-download-manager?label=download&color=3D5BF5" alt="Latest release"></a>
+  <a href="https://github.com/OMC13/omni-download-manager/releases"><img src="https://img.shields.io/github/downloads/OMC13/omni-download-manager/total?color=6A2EE8" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-2E9BFF" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
+  <a href="https://ba9chich.com/en/omarcherifx33"><img src="https://img.shields.io/badge/support-Ba9chich-e8557a" alt="Support on Ba9chich"></a>
 </p>
+
 <p align="center">
-  <img src="docs/screenshot-fileinfo.png" width="44%" alt="Download file info window">
-  <img src="docs/screenshot-progress.png" width="44%" alt="Download progress window">
+  <img src="docs/screenshot-cards.png" width="49%" alt="Card view with previews (dark)">
+  <img src="docs/screenshot-list.png" width="49%" alt="List view with details (light)">
 </p>
 
-## Features
+<p align="center">Created by <b>Omar Chereef</b>, a designer and motion designer from Tunisia who builds tools with AI.</p>
 
-**Download engine (works like IDM)**
-- Splits each file into up to 32 parts downloaded at the same time.
-- Dynamic segmentation: when a connection finishes its part, it takes over half of the largest remaining part, so all connections stay busy until the end.
-- Pause and resume, even after closing the app or restarting the PC (when the server supports it).
-- The first connection is itself the download (there is no separate test request), so links that work only once, such as WeTransfer's, download correctly.
-- Automatic retries, expired-link recovery, a global speed limit, and cookies/referrer passed through from the browser for downloads that need a login.
-- A live connection map that shows each part being downloaded.
+---
 
-**Smart folders.** Every download goes into its own folder inside *Downloads*:
+## ⬇️ Download
 
-| Folder | Examples |
-|---|---|
-| Videos | mp4, mkv, webm, mov, avi |
-| Audio | mp3, wav, flac, m4a, ogg |
-| Images | jpg, png, webp, gif, psd, avif |
-| 3D Models | glb, gltf, fbx, obj, stl, blend, usdz, 3ds, dae |
-| PDF | pdf |
-| Documents | docx, xlsx, pptx, csv, txt, odt |
-| Compressed | zip, rar, 7z, tar, gz, iso |
-| Programs | exe, msi, msix, apk |
-| Web Pages | pages saved by the extension (ZIP), html, mhtml |
-| Other | everything else |
+| | File | Best for |
+|---|---|---|
+| **Installer** (recommended) | `ODM-Setup-x.y.z-x64.exe` | Everyday use. Installs for your account only (no administrator rights), adds Start menu and desktop shortcuts, and updates itself. |
+| **Portable** | `ODM-x.y.z-Windows-x64-portable.zip` | Unzip and run `ODM.exe`. Nothing is installed. |
+| **Source code** | `Source code (zip)` | Developers who want to build, study or improve ODM. |
 
-**Categories you control.** The ✎ button next to *Categories* opens the category manager. There you can hide, reorder or edit any category, and:
-- **Add from the library:** Photoshop, Illustrator, InDesign, Adobe XD, Figma, Sketch, Affinity, Fonts, Brushes, LUTs, After Effects, Premiere Pro, DaVinci Resolve, Movies, Subtitles, Blender, Maya, 3ds Max, Cinema 4D, ZBrush, Houdini, Substance, Textures/HDRI, 3D printing, Unity, Unreal Engine, Godot, ROMs, Music, FL Studio, Ableton, MIDI, Samples, Plugins, Ebooks, Spreadsheets, Presentations, Android apps, Disk images, Torrents, Code and Databases.
-- **Create your own:** name, folder, file extensions, optional size rules (for example *Movies* = videos over 700 MB), and an icon and colour chosen from ODM's own set, so the interface stays consistent.
+👉 **[Get the latest release](https://github.com/OMC13/omni-download-manager/releases/latest)**
 
-The most specific category wins: a `.psd` goes to *Photoshop* if you have that category, otherwise to *Images*.
+> Windows SmartScreen may show *“Windows protected your PC”* the first time, because ODM is not signed with a paid certificate. Click **More info → Run anyway**. ODM is fully open source, so you can read every line.
 
-**Windows like IDM**
-- **Download file info** window before each browser download: file name, category, folder (with “always save this category here”), description, *Start download* or *Download later*.
-- A **progress window for every download** shows the percentage, downloaded size, speed and time left. *Show details* opens a table with every connection.
+---
 
-**Two views.** A **list view** with sortable columns, and a **card view** that previews images and videos (with their length). Both views have Open, Show in folder and Delete buttons. Selecting an item opens a details panel like Windows Explorer's: type, exact size, dimensions, length, location, full dates, download time, average speed, source and web page. Deleting a file from disk moves it to the Recycle Bin.
+## ✨ What makes ODM different
 
-**Everything else**
-- Add URL (also drag-and-drop or Ctrl+V), Resume, Pause, Pause all, Delete, Delete completed.
-- A main queue with a **scheduler**: start and stop times, chosen days, how many downloads run at once, and an action when it finishes (close ODM, sleep or shut down).
-- Video pages in *Add URL*: paste a YouTube (or other) link and pick the quality.
-- Windows 11 look: Mica background, Fluent icons, light and dark themes that follow Windows, and your Windows accent colour.
-- Tray icon, Windows notifications, start with Windows, optional clipboard watching, and it keeps the PC awake while downloading.
+### 🗂️ Categories you design yourself
+Every download goes into its own folder automatically (Videos, Audio, Images, 3D Models, PDF, Documents, Compressed, Programs, Web Pages…). Click **✎** next to *Categories* to:
+- **Add ready-made categories from a library of 45:** Photoshop, Illustrator, InDesign, Adobe XD, Figma, After Effects, Premiere Pro, DaVinci Resolve, Blender, Maya, 3ds Max, Cinema 4D, ZBrush, Houdini, Substance, Unity, Unreal Engine, Godot, Movies, Music, FL Studio, Ableton, Fonts, LUTs, Ebooks and more.
+- **Create your own:** name, folder, file types, an icon and a colour, chosen from ODM's own set so the interface always stays clean.
+- **Smart rules:** the most specific category wins (a `.psd` goes to *Photoshop*, not *Images*), and size rules let you send videos over 700 MB to *Movies*.
+- Hide, reorder or edit any category.
 
-## Browser extension
+<p align="center"><img src="docs/screenshot-categories.png" width="80%" alt="Category library"></p>
 
-<p><img src="docs/screenshot-extract.png" width="66%" alt="Extract images"> <img src="docs/screenshot-popup.png" width="28%" alt="Extension popup"></p>
+### 🖼️ Card view with real previews
+Switch between a sortable **list** and a **card grid** that shows thumbnails of your images and videos (the same thumbnails Windows Explorer uses, cached so the view stays fast with thousands of files). Both views have quick **Open · Show in folder · Delete** buttons, and a **details panel** like Windows Explorer's: type, exact size, dimensions, length, location, full dates, download time and average speed.
 
-- **Videos:** a frosted-glass *Download this video* button just above the top-right corner of every video, like IDM's; it takes the brand colours when you hover it. It lists every quality with its size (4K, 1080p60, 720p…) plus MP3 and the original audio. In feeds (Instagram, Facebook, TikTok, X) it finds the post the video belongs to. Hover previews and ads are ignored, and the × hides the button for that video.
-- **Extract images:** opens a page with every image on the current site, including lazy-loaded, `srcset` and CSS background images. Filter them by type and size, select the ones you want, and ODM downloads them into a folder named after the page.
-- **Save web page:** saves the current page with its CSS, JavaScript, images and fonts as a ZIP in *Web Pages*. Unzip it and open `index.html` to use it offline.
-- **Audio:** the same button on audio players. Audio playing in the background shows up in the floating bubble.
-- **Images:** a small download icon in the top-right corner of images when you hover them. It picks the highest resolution from `srcset`.
-- **3D models:** when a page has GLB / GLTF / FBX / OBJ / STL / USDZ… files, a round bubble appears at the bottom-right. Download one model, or all of them.
-- **Voice messages:** a small download icon next to every voice message in Messenger, Facebook, Instagram DMs and other chat sites.
-- **Catches browser downloads** and sends them to ODM. Every download opens the *Download file info* window first, so you can confirm or change the folder.
-- **Toolbar popup:** a master on/off switch, a switch for each feature, a per-site switch, and a list of media found on the current page.
+### 🪟 IDM-style windows, redesigned
+- **Download file info:** before each download, confirm the name, category and folder, or choose *Download later*.
+- **A progress window for every download** with percentage, speed and time left, and *Show details* for a live map of every connection.
 
-Supported browsers: **Chrome, Edge, Opera / Opera GX, Brave, Vivaldi** (`extension/chromium`) and **Firefox** (`extension/firefox`).
+<p align="center">
+  <img src="docs/screenshot-fileinfo.png" width="44%" alt="Download file info">
+  <img src="docs/screenshot-progress.png" width="44%" alt="Progress window">
+</p>
 
-### Installing the extension
-In ODM, open **Options › Browser extension** and click **Install extension** next to your browser. ODM copies the extension to a fixed folder, copies its path to the clipboard and opens the browser's extensions page. Then:
-- **Chromium browsers:** turn on **Developer mode**, click **Load unpacked**, paste the path, and pick the folder.
-- **Firefox:** on `about:debugging`, click **Load Temporary Add-on** and pick `manifest.json`. Firefox removes temporary add-ons when it restarts. To keep it permanently, sign it for free as an *unlisted* add-on on addons.mozilla.org (`npx web-ext sign --channel unlisted` inside `extension/firefox`) and install the signed `.xpi`.
+### 🎨 Windows 11 design
+Mica background, Fluent icons, light and dark themes that follow Windows, your Windows accent colour, rounded dialogs and smooth animations. Select files by dragging a selection box with the mouse, just like in Explorer.
 
-Browsers don't allow apps to install unpacked extensions silently, so the last click is yours.
+### ⚡ A serious download engine
+- Splits each file into up to **32 connections**, IDM-style: a free connection takes over half of the biggest remaining part.
+- **Pause and resume**, even after a restart. Automatic retries. Recovery from expired links.
+- The first connection *is* the download (no separate test request), so links that only work once, such as WeTransfer's, download correctly.
+- A **scheduler** and queue: start and stop times, chosen days, how many downloads run at once, and shutdown, sleep or exit when it's done.
+- Speed limit, tray mode, notifications, clipboard watching, and it keeps the PC awake while downloading.
 
-## Media engine
-To list qualities and download streams (YouTube, HLS/DASH and thousands of sites), ODM uses **yt-dlp**, **FFmpeg** (merging and MP3) and **Deno** (which yt-dlp now needs for YouTube). ODM downloads them on first start, or from **Options › Media engine** (about 200 MB). The same page has an **Update** button for yt-dlp; use it when a site stops working. DRM-protected services (Netflix and similar) can't be downloaded.
+### 🔄 Always up to date
+ODM checks this repository's releases and **notifies you when a new version is out**. One click in *Options › Updates* downloads and installs it, with no administrator rights needed. Your downloads list and settings are kept.
 
-## How it works
+---
 
-```
-Browser extension ──HTTP 127.0.0.1:6812──► ODM (Electron main)
-  • content script: buttons/icons/dock     ├─ engine.js   segmented HTTP downloader
-  • background: sniffing + download catch  ├─ media.js    yt-dlp formats & downloads
-                                           ├─ manager.js  list, queue, persistence
-                                           ├─ scheduler.js
-                                           └─ renderer/   Windows 11 UI
-```
-The local API answers only on `127.0.0.1` and refuses requests from web pages: only extension origins are accepted.
+## 🧩 Browser extension
+For **Chrome, Edge, Opera / Opera GX, Brave, Vivaldi** and **Firefox**. Install it from *Options › Browser extension*.
 
-## Install
-Download **ODM-Setup-x.y.z-x64.exe** from Releases and run it. ODM installs for your Windows account only (in `%LOCALAPPDATA%\Programs`), so it **never asks for administrator rights**. It adds Start menu and desktop shortcuts and an *Apps & features* entry with an uninstaller. Updating keeps your downloads list and settings. A portable zip is also available.
+- **Download this video:** a frosted-glass button just above any video. It lists **every quality with its size** (4K, 1080p60, 720p…), plus MP3 and the original audio. It works with YouTube, Instagram, Facebook, TikTok, X and thousands of other sites.
+- **Images:** a small download icon when you hover an image (always the highest resolution).
+- **Extract images:** see every image on a page, including CSS backgrounds and lazy-loaded ones, filter them, pick some, and download them into a folder named after the page.
+- **Save web page:** saves the page with its HTML, CSS, JS, images and fonts as a ZIP that works offline.
+- **3D models:** a floating bubble when a page contains GLB, GLTF, FBX, OBJ, STL or USDZ files.
+- **Catches browser downloads** and sends them to ODM.
 
-## Build from source
-Requirements: Node.js 20+.
+<p align="center"><img src="docs/screenshot-extract.png" width="66%" alt="Extract images"> <img src="docs/screenshot-popup.png" width="28%" alt="Extension popup"></p>
+
+Video sites are handled by the free, open-source **yt-dlp**, **FFmpeg** and **Deno**, which ODM downloads on first use. DRM-protected services (Netflix and similar) can't be downloaded.
+
+---
+
+## 💜 Support ODM
+ODM is free and open source, and I build it in my spare time. If it helps you, you can support its development with a small tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)**. Every bit helps me keep improving ODM and building more free tools.
+
+You can also ⭐ **star this repository**, report bugs, suggest ideas in [Issues](https://github.com/OMC13/omni-download-manager/issues), and share ODM with a friend. Inside the app, click **Support** next to *Options*.
+
+---
+
+## 🛠️ Build from source
+Requirements: Node.js 20+ (and NSIS to build the installer).
 
 ```bash
 npm install
@@ -105,18 +104,24 @@ npm start                 # run in development
 npm run dist:win          # → dist/ODM-win32-x64/ODM.exe (portable)
 npm run dist:installer    # → dist/ODM-Setup-x.y.z-x64.exe (needs NSIS: choco install nsis / apt install nsis)
 ```
-Pushing a tag such as `v1.0.0` runs the GitHub Action, which builds the installer, the portable zip and both extension zips, and attaches them to a release.
 
-## Updates
-ODM checks GitHub Releases at start-up and twice a day. When a new version is out you get a notification. **Options › Updates** then downloads the installer and updates ODM in place, with no administrator rights needed and with your downloads and settings kept.
+Pushing a tag such as `v1.3.0` runs the GitHub Action. It builds the installer, the portable zip and the extension packages, and publishes them as a release, and every installed copy of ODM is then notified.
 
-## Support ODM 💜
-ODM is free and open source. If it saves you time, you can support its development with a small tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)**. Every bit helps me keep improving ODM and making more free tools. You can also star the repo ⭐ and share it with a friend.
-
-Inside the app, click the ♥ button next to *Options*.
+```
+Browser extension ──HTTP 127.0.0.1:6812──► ODM (Electron)
+  content script · background              ├─ engine.js     multi-connection downloader
+                                           ├─ media.js      yt-dlp formats & downloads
+                                           ├─ manager.js    list, queue, categories
+                                           ├─ pagesaver.js  offline web pages
+                                           ├─ updater.js    GitHub Releases updates
+                                           └─ renderer/     Windows 11 UI
+```
+The local API answers only on `127.0.0.1` and refuses requests from web pages: only browser-extension origins are accepted.
 
 ## Credits
-[Electron](https://www.electronjs.org/) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [FFmpeg](https://ffmpeg.org/) · [Deno](https://deno.com/) · [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT)
+Created by **Omar Chereef** · [Ba9chich](https://ba9chich.com/en/omarcherifx33) · [Instagram](https://www.instagram.com/omar_chereef/) · [TikTok](https://www.tiktok.com/@omar_chereef)
+
+Built with [Electron](https://www.electronjs.org/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), [Deno](https://deno.com/) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT).
 
 ## License
-MIT © Omar
+MIT © Omar Chereef
