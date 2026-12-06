@@ -882,7 +882,7 @@ const PANES = {
             : `<button class="btn" data-up="check" ${busy || u.status === 'disabled' ? 'disabled' : ''}>${busy ? '<div class="spinner" style="width:16px;height:16px"></div>' : icon('arrow_sync')} Check now</button>`}</div>
         ${l && u.status === 'available' ? `<h4>What's new in ${esc(l.name)}</h4><div class="notes">${esc(l.notes || 'No release notes.')}</div>
           <p style="font-size:12px;color:var(--text-3)">The update installs for your account only — no administrator rights needed. Your downloads and settings are kept.</p>` : ''}
-        ${tg('autoCheckUpdates', 'arrow_sync', 'Check for updates automatically', 'At start-up and twice a day. You’ll get a notification when a new version is out.')}`;
+        ${tg('autoCheckUpdates', 'arrow_sync', 'Check for updates automatically', 'At start-up and every hour. You’ll get a notification when a new version is out.')}`;
       bindToggles(p);
       $$('[data-up]', p).forEach((b) => (b.onclick = async () => {
         try { if (b.dataset.up === 'check') await api.invoke('update-check'); else await api.invoke('update-install'); }
@@ -1176,7 +1176,35 @@ api.on('port', (p) => { S.port = p; renderStatus(); });
 api.on('theme', ({ dark }) => applyTheme(dark));
 api.on('accent', (c) => applyTheme(document.documentElement.classList.contains('dark'), c));
 api.on('new-download', (info) => addUrlDialog(null, info));
+// blue strip at the top of the list when a new version is out
+let bannerDismissed = '';
+function renderUpdBanner(u) {
+  const el = $('#upd-banner');
+  if (!el || !u) return;
+  const v = u.latest && u.latest.version;
+  const show = !!v && ((u.status === 'available' && bannerDismissed !== v) || u.status === 'downloading' || u.status === 'installing' || (u.status === 'error' && !!el.dataset.busy));
+  if (!show) { el.hidden = true; return; }
+  el.hidden = false;
+  if (u.status === 'downloading' || u.status === 'installing') {
+    el.dataset.busy = '1';
+    el.innerHTML = `<span class="ub-ic">${icon('arrow_download')}</span><span class="ub-t"><b>${u.status === 'installing' ? 'Installing update…' : 'Downloading update…'}</b><span class="ub-v">v${esc(v)}</span></span>
+      <span class="ub-bar"><i style="width:${Math.round((u.progress || 0) * 100)}%"></i></span><button class="ub-go" disabled>${Math.round((u.progress || 0) * 100)}%</button>`;
+    return;
+  }
+  const failed = u.status === 'error';
+  if (!failed) delete el.dataset.busy;
+  el.innerHTML = `<span class="ub-ic">${icon('arrow_sync')}</span><span class="ub-t"><b>${failed ? 'Update failed — try again' : 'New update available'}</b><span class="ub-v">v${esc(v)}</span></span>
+    <button class="ub-more" data-ub="notes">What’s new</button><button class="ub-go" data-ub="install">${failed ? 'Retry' : 'Update now'}</button><button class="ub-x" data-ub="x" title="Later">${icon('dismiss')}</button>`;
+}
+$('#upd-banner').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ub]');
+  if (!b) return;
+  if (b.dataset.ub === 'x') { const u = await api.invoke('update-state'); bannerDismissed = u.latest && u.latest.version; $('#upd-banner').hidden = true; }
+  else if (b.dataset.ub === 'notes') optionsDialog('updates');
+  else { b.disabled = true; $('#upd-banner').dataset.busy = '1'; try { await api.invoke('update-install'); } catch (err) { toast('Update failed: ' + (err.message || err), 'err'); } }
+});
 api.on('update-state', (u) => {
+  renderUpdBanner(u);
   const had = !!S.update;
   S.update = u.status === 'available' || u.status === 'downloading' || u.status === 'installing' ? u.latest : null;
   if (had !== !!S.update) renderCommands();
@@ -1188,7 +1216,7 @@ api.on('open-updates', () => optionsDialog('updates'));
 (async () => {
   const st = await api.invoke('state');
   S.items = new Map(st.items.map((i) => [i.id, i]));
-  S.repo = st.repo; S.supportUrl = st.supportUrl; S.update = st.update && st.update.status === 'available' ? st.update.latest : null;
+  S.repo = st.repo; S.supportUrl = st.supportUrl; S.update = st.update && st.update.status === 'available' ? st.update.latest : null; renderUpdBanner(st.update);
   S.settings = st.settings; C.setCategories(S.settings.categories); S.queueRunning = st.queueRunning; S.tools = st.tools; S.port = st.port; S.version = st.version;
   document.documentElement.classList.toggle('mica', !!st.win11);
   applyTheme(st.dark, st.accent);

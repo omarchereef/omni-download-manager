@@ -462,3 +462,25 @@ html.dark .seg-ctl button.on { background: rgba(255,255,255,.08); }
 .head-tools > * { flex-shrink: 0; }
 .head-tools .btn.sm { white-space: nowrap; }
 @media (max-width: 1100px) { .head-tools [data-open-cat] .lbl-o { display: none; } }
+
+.head-tools .sortsel { width: 172px; }
+/* ---------- update banner ---------- */
+.upd-banner { margin: 12px 16px 0; min-height: 40px; padding: 6px 8px 6px 14px; border-radius: 8px; display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(90deg, #0067c0, #2b88d8); color: #fff; font-size: 13px; box-shadow: 0 2px 10px rgba(0,103,192,.25); animation: updIn .35s ease-out; }
+html.dark .upd-banner { background: linear-gradient(90deg, #005a9e, #1f7bd1); }
+.upd-banner[hidden] { display: none; }
+.upd-banner .ub-ic { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; background: rgba(255,255,255,.18); flex: none; }
+.upd-banner .ub-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upd-banner .ub-t b { font-weight: 600; }
+.upd-banner .ub-v { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.22); font-size: 12px; font-weight: 600; }
+.upd-banner button { height: 28px; padding: 0 12px; border-radius: 5px; border: 0; cursor: pointer; font-size: 12.5px; white-space: nowrap; flex: none; }
+.upd-banner .ub-go { background: #fff; color: #0067c0; font-weight: 600; }
+.upd-banner .ub-go:hover { background: #eaf4ff; }
+.upd-banner .ub-go:disabled { opacity: .8; cursor: default; }
+.upd-banner .ub-more { background: transparent; color: #fff; }
+.upd-banner .ub-more:hover { background: rgba(255,255,255,.15); }
+.upd-banner .ub-x { width: 28px; padding: 0; display: grid; place-items: center; background: transparent; color: #fff; }
+.upd-banner .ub-x:hover { background: rgba(255,255,255,.15); }
+.upd-banner .ub-bar { width: 120px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; flex: none; }
+.upd-banner .ub-bar i { display: block; height: 100%; background: #fff; transition: width .2s; }
+@keyframes updIn { from { opacity: 0; transform: translateY(-6px); } }

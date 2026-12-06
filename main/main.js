@@ -560,7 +560,7 @@ app.whenReady().then(async () => {
   createTray();
   setupClipboardWatch();
   setTimeout(autoCheck, 8000);
-  setInterval(autoCheck, 12 * 3600 * 1000);
+  setInterval(autoCheck, 60 * 60 * 1000);
   const r = await startServer(settings.port || 6812, api);
   serverPort = r.port;
   send('port', serverPort);
