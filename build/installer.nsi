@@ -62,7 +62,7 @@ Section "Install"
   RMDir /r "$INSTDIR\resources"
   RMDir /r "$INSTDIR\locales"
   SetOutPath "$INSTDIR"
-  File /r "${SRC}/*.*"
+  File /r "${SRC}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall ODM.exe"
 
   ; shortcuts
