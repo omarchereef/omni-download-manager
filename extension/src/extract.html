@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Extract images — ODM</title>
+  <link rel="icon" href="icons/icon32.png" />
+  <link rel="stylesheet" href="extract.css" />
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="" class="logo" />
+    <div class="ttl"><b id="title">Images</b><span id="sub"></span></div>
+    <div class="grow"></div>
+    <label class="chk"><input type="checkbox" id="folder" checked /> <span id="folderLbl">Save in a folder named after the page</span></label>
+    <button class="btn accent" id="dl" disabled></button>
+  </header>
+  <nav class="bar">
+    <div class="seg" id="types"></div>
+    <select id="min" title="Minimum size">
+      <option value="0">Any size</option><option value="100" selected>≥ 100 px</option><option value="300">≥ 300 px</option><option value="600">≥ 600 px</option><option value="1000">≥ 1000 px</option>
+    </select>
+    <input id="q" type="search" placeholder="Filter by name or alt text" spellcheck="false" />
+    <div class="grow"></div>
+    <span id="count"></span>
+    <button class="btn" id="all">Select all</button>
+    <button class="btn" id="none">Clear</button>
+  </nav>
+  <main id="grid"></main>
+  <div id="toast"></div>
+  <script src="icons.js"></script>
+  <script src="extract.js"></script>
+</body>
+</html>

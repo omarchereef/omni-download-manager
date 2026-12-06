@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http: file:; media-src 'self' file: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Omni Download Manager</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><img src="../assets/icon.png" alt="" /><span>Omni Download Manager</span></div>
+    <div class="search"><span class="search-ic"></span><input id="search" type="search" placeholder="Search downloads" spellcheck="false" /></div>
+    <div class="caption-space"></div>
+  </header>
+
+  <nav class="commandbar" id="commandbar"></nav>
+
+  <main class="body">
+    <aside class="nav" id="nav"></aside>
+    <section class="content" id="content">
+      <div class="cmain">
+      <div class="content-head">
+        <div>
+          <h1 id="view-title">All downloads</h1>
+          <div class="sub" id="view-sub"></div>
+        </div>
+        <div class="head-tools" id="head-tools"></div>
+      </div>
+      <div class="list-wrap">
+        <div class="list-head" id="list-head"></div>
+        <div class="list" id="list" tabindex="0"></div>
+        <div class="grid" id="grid" tabindex="0" hidden></div>
+        <div class="empty" id="empty" hidden></div>
+      </div>
+      <div class="details" id="details" hidden></div>
+      </div>
+      <aside class="side" id="side" hidden></aside>
+    </section>
+  </main>
+
+  <footer class="statusbar" id="statusbar"></footer>
+
+  <div id="layer"></div>
+  <div id="toasts"></div>
+
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

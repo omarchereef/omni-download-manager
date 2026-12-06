@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="" />
+    <div class="title"><b>Omni Download Manager</b><span id="conn"><i class="dot"></i>Checking…</span></div>
+    <label class="switch big" title="Turn ODM on or off"><input type="checkbox" id="enabled" /><span></span></label>
+  </header>
+
+  <main id="main">
+    <section class="card" id="toggles"></section>
+
+    <section class="card tools">
+      <button class="tool" id="extract"><span class="ic" data-i="image" style="--c:#2ea271"></span><span><b>Extract images</b><small>See every image on this page and pick</small></span></button>
+      <button class="tool" id="savepage"><span class="ic" data-i="globe" style="--c:#1ba39c"></span><span><b>Save web page</b><small>HTML, CSS, JS and images as a ZIP</small></span></button>
+    </section>
+
+    <section class="card site">
+      <div class="row"><span class="ic" data-i="globe"></span><div class="grow"><div>Active on this site</div><small id="host"></small></div>
+        <label class="switch"><input type="checkbox" id="site" /><span></span></label></div>
+    </section>
+
+    <h6>Found on this page</h6>
+    <section class="card list" id="found"></section>
+  </main>
+
+  <footer>
+    <button id="open" class="btn accent"><span class="ic" data-i="open"></span>Open ODM</button>
+  </footer>
+  <script src="icons.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

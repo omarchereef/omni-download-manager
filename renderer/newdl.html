@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http: file:; style-src 'self' 'unsafe-inline'; script-src 'self'; script-src-attr 'unsafe-inline'" />
+  <title>Download file info</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="mini.css" />
+</head>
+<body class="mini">
+  <div class="mbar"><img src="../assets/icon.png" alt="" /><span>Download file info</span></div>
+  <div class="mbody">
+    <div class="info-grid">
+      <div>
+        <div class="mfield"><label>URL</label><input class="input" id="url" readonly spellcheck="false" /></div>
+        <div class="mfield"><label>File name</label><input class="input" id="name" spellcheck="false" /></div>
+        <div class="mfield"><label>Category</label><select class="input" id="cat"></select></div>
+        <div class="mfield"><label>Save to</label><div class="row2"><input class="input grow" id="dir" spellcheck="false" /><button class="btn" id="browse" style="min-width:0" title="Choose folder"></button></div></div>
+        <div class="mfield"><span></span><label class="check" style="margin:0;font-size:13px"><input type="checkbox" id="remember" /> <span id="rememberLbl">Always save this category here</span></label></div>
+        <div class="mfield"><label>Description</label><input class="input" id="desc" placeholder="Optional note" spellcheck="false" /></div>
+      </div>
+      <div class="preview" id="preview"></div>
+    </div>
+  </div>
+  <div class="mfoot">
+    <button class="btn left ghost" id="later"></button>
+    <button class="btn accent" id="start"></button>
+    <button class="btn" id="cancel">Cancel</button>
+  </div>
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="newdl.js"></script>
+</body>
+</html>

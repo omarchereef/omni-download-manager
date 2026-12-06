@@ -1,0 +1,47 @@
+/* Shared styles for the small IDM-style windows */
+body.mini { display: flex; flex-direction: column; grid-template-rows: none; height: 100vh; }
+.mbar { height: 36px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 150px 0 14px; -webkit-app-region: drag; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
+.mbar img { width: 16px; height: 16px; flex: none; }
+.mbar span { overflow: hidden; text-overflow: ellipsis; }
+.mbody { flex: 1; min-height: 0; padding: 6px 20px 0; display: flex; flex-direction: column; }
+.mfoot { flex: none; display: flex; gap: 8px; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--stroke); background: var(--layer-alt); }
+.mfoot .left { margin-right: auto; }
+.mfoot .btn { min-width: 112px; }
+.mfield { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mfield > label { font-size: 13px; color: var(--text-2); }
+.info-grid { display: grid; grid-template-columns: 1fr 120px; gap: 18px; }
+.preview { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; text-align: center; }
+.preview .ficon { width: 72px; height: 72px; border-radius: 16px; }
+.preview .ficon .ic { width: 38px; height: 38px; }
+.preview b { font: 600 18px/24px var(--font-display); }
+.preview small { color: var(--text-3); font-size: 12px; }
+
+/* progress window */
+.ptitle { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ptitle .ficon { width: 40px; height: 40px; border-radius: 10px; }
+.ptitle .ficon .ic { width: 22px; height: 22px; }
+.ptitle b { display: block; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptitle small { display: block; color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bigbar { height: 8px; border-radius: 4px; background: var(--track); position: relative; overflow: hidden; }
+.bigbar > i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); transition: width .45s ease; }
+.bigbar.paused > i { background: var(--caution); }
+.bigbar.error > i { background: var(--critical); }
+.bigbar.indet > i { width: 30% !important; animation: indet 1.4s infinite ease-in-out; }
+.pct { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 12px; }
+.pct b { font: 600 26px/30px var(--font-display); }
+.pct span { color: var(--text-2); font-size: 13px; }
+.pkv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pkv div { background: var(--card); border: 1px solid var(--stroke); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+.pkv small { display: block; color: var(--text-3); font-size: 11px; }
+.pkv span { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdetails { margin-top: 14px; }
+.conn { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+.conn th { text-align: left; font-weight: 400; color: var(--text-3); padding: 4px 8px; border-bottom: 1px solid var(--stroke); }
+.conn td { padding: 4px 8px; border-bottom: 1px solid var(--stroke); }
+.conn td:last-child { color: var(--text-2); }
+.conn-wrap { max-height: 170px; overflow-y: auto; }
+.done { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; flex: 1; }
+.done .ok-ic { width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.done .ok-ic .ic { width: 28px; height: 28px; }
+.done b { font: 600 18px/24px var(--font-display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done small { color: var(--text-3); font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
