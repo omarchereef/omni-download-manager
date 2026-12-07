@@ -7,6 +7,7 @@
   const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">${I[n] || ''}</svg>`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TOP = window === window.top;
+  const safeDecode = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
   // After the extension is updated/reloaded, scripts already in open tabs lose their connection
   // ("Extension context invalidated"). Detect it and ask for a page refresh instead of failing.
   const INVALID = { error: 'ODM was updated — refresh this page (F5) to use it again.', invalidated: true };
@@ -618,8 +619,36 @@
     });
     return [...out.values()];
   }
+  // ---- Sketchfab: models aren't in the page, they come from the site's own download button ----
+  const SF = { uid: '', items: [], note: '' };
+  function sfUid() {
+    if (!/(^|\.)sketchfab\.com$/.test(location.hostname)) return '';
+    const m = location.pathname.match(/\/(?:3d-models\/[^/]*-|models\/)([0-9a-f]{32})(?:[/?#]|$)/i);
+    return m ? m[1] : '';
+  }
+  async function sfCheck() {
+    const uid = sfUid();
+    if (uid === SF.uid) return;
+    SF.uid = uid; SF.items = []; SF.note = '';
+    if (!uid) { renderDock(true); return; }
+    try {
+      const info = await (await fetch(`/i/models/${uid}`, { credentials: 'include' })).json();
+      if (SF.uid !== uid) return;
+      const name = (info.name || 'Sketchfab model').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+      if (!info.isDownloadable) { SF.note = 'The author doesn’t allow downloads of this model.'; renderDock(true); return; }
+      const res = await fetch(`/i/models/${uid}/download`, { credentials: 'include' });
+      if (SF.uid !== uid) return;
+      if (res.status === 401 || res.status === 403) { SF.note = 'Sign in to Sketchfab to download this model.'; renderDock(true); return; }
+      const d = await res.json();
+      const kinds = [['glb', `${name}.glb`, 'GLB'], ['gltf', `${name} (glTF).zip`, 'glTF'], ['usdz', `${name}.usdz`, 'USDZ'], ['source', `${name} (original).zip`, 'Original']];
+      for (const [k, fileName, label] of kinds) if (d[k] && d[k].url) SF.items.push({ url: d[k].url, type: 'model', name: fileName, display: name, label, size: d[k].size || 0, sf: k });
+      if (!SF.items.length) SF.note = 'No download formats were offered for this model.';
+    } catch { SF.note = ''; }
+    renderDock(true);
+  }
   function dockItems() {
     const map = new Map();
+    if (on('models')) for (const m of SF.items) map.set(m.url, m);
     if (on('models')) {
       for (const m of domModels()) map.set(m.url, m);
       for (const s of sniffed) if (s.type === 'model') map.set(s.url, { url: s.url, type: 'model', name: s.name, size: s.size });
@@ -637,19 +666,22 @@
     const sig = dockOpen + '|' + items.map((x) => x.url + x.size).join(',');
     if (!force && sig === dockSig && (dock || !items.length)) return;
     dockSig = sig;
-    if (!items.length) { if (dock) { dock.remove(); dock = null; } return; }
+    const sfNote = on('models') && SF.note;
+    if (!items.length && !sfNote) { if (dock) { dock.remove(); dock = null; } return; }
     if (!dock) { dock = document.createElement('div'); dock.className = 'dock'; L.appendChild(dock); dock.addEventListener('mousedown', (e) => e.stopPropagation()); }
     const models = items.filter((x) => x.type === 'model'), audio = items.filter((x) => x.type === 'audio');
-    const row = (x, i) => `<div class="f" data-d="${i}">${ic(x.type === 'model' ? 'cube' : 'music_note_2')}<span class="ext" style="color:#fff;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(decodeURIComponent(x.name || 'file'))}</span><span class="sz">${fmtBytes(x.size)}</span><span class="dl">${ic('arrow_download')}</span></div>`;
+    const row = (x, i) => `<div class="f" data-d="${i}">${ic(x.type === 'model' ? 'cube' : 'music_note_2')}<span class="ext" style="color:#fff;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.sf ? x.display : safeDecode(x.name || 'file'))}</span>${x.label ? `<span class="ext">${esc(x.label)}</span>` : ''}<span class="sz">${fmtBytes(x.size)}</span><span class="dl">${ic('arrow_download')}</span></div>`;
     dock.innerHTML = (dockOpen ? `<div class="panel"><div class="ph"><div class="tt">Found on this page</div><div class="x" data-x>${ic('dismiss')}</div></div><div class="pb">
         ${models.length ? `<div class="sec">3D models · ${models.length}</div>${models.map((x) => row(x, items.indexOf(x))).join('')}` : ''}
+        ${sfNote ? `<div class="sec">Sketchfab</div><div class="msg">${esc(SF.note)}</div>` : ''}
         ${audio.length ? `<div class="sec">Audio · ${audio.length}</div>${audio.map((x) => row(x, items.indexOf(x))).join('')}` : ''}
         </div>${items.length > 1 ? `<div class="pf" style="justify-content:flex-end"><span class="f" data-all style="height:30px;color:#7fd4ff;font-weight:600">${ic('arrow_download')} Download all</span></div>` : ''}</div>` : '') +
-      `<div class="orb" title="${models.length ? models.length + ' 3D model(s)' : ''}${models.length && audio.length ? ' · ' : ''}${audio.length ? audio.length + ' audio file(s)' : ''} — ODM">${ic(models.length ? 'cube' : 'music_note_2', 24)}<span class="n">${items.length}</span></div>`;
+      `<div class="orb" title="${models.length ? models.length + ' 3D model(s)' : ''}${models.length && audio.length ? ' · ' : ''}${audio.length ? audio.length + ' audio file(s)' : ''} — ODM">${ic(models.length || sfNote ? 'cube' : 'music_note_2', 24)}${items.length ? `<span class="n">${items.length}</span>` : ''}</div>`;
     dock.querySelector('.orb').onclick = () => { dockOpen = !dockOpen; renderDock(true); };
     const x = dock.querySelector('[data-x]'); if (x) x.onclick = () => { dockOpen = false; renderDock(true); };
     const grab = async (it, rowEl) => {
-      const r = await send({ type: 'download-url', url: it.url, category: it.type === 'model' ? 'model' : 'audio', pageUrl: location.href });
+      const r = await send({ type: 'download-url', url: it.url, category: it.type === 'model' ? 'model' : 'audio', pageUrl: location.href, ...(it.sf ? { fileName: it.name } : {}) });
+      if (it.sf) setTimeout(() => { SF.uid = ''; sfCheck(); }, 1500); // signed links expire after a few minutes
       if (rowEl) { rowEl.classList.toggle('sent', !!(r && !r.error)); rowEl.querySelector('.dl').innerHTML = ic(r && !r.error ? 'checkmark' : 'warning'); }
       return r;
     };
@@ -657,6 +689,8 @@
     const all = dock.querySelector('[data-all]');
     if (all) all.onclick = async () => { for (const it of items) await grab(it); toast(`Sent ${items.length} files to ODM`); };
   }
+
+  if (TOP && /(^|\.)sketchfab\.com$/.test(location.hostname)) { sfCheck(); setInterval(sfCheck, 1200); }
 
   // ---------- Extract images / Save page (asked by the popup, top frame only) ----------
   const abs = (u) => { try { return new URL(u, document.baseURI).href; } catch { return ''; } };

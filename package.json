@@ -1,7 +1,7 @@
 {
   "name": "omni-download-manager",
   "productName": "Omni Download Manager",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Fast multi-connection download manager with a Windows 11 design, smart folders, scheduler and browser extension.",
   "main": "main/main.js",
   "author": "Omar Chereef",
