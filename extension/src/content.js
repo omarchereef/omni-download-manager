@@ -621,29 +621,43 @@
   }
   // ---- Sketchfab: models aren't in the page, they come from the site's own download button ----
   const SF = { uid: '', items: [], note: '' };
+  const SF_HOST = /(^|\.)sketchfab\.com$/.test(location.hostname);
   function sfUid() {
-    if (!/(^|\.)sketchfab\.com$/.test(location.hostname)) return '';
+    if (!SF_HOST) return '';
     const m = location.pathname.match(/\/(?:3d-models\/[^/]*-|models\/)([0-9a-f]{32})(?:[/?#]|$)/i);
-    return m ? m[1] : '';
+    if (m) return m[1];
+    // model opened in a popup over a list page: the viewer loads that model's files
+    let uid = '';
+    try {
+      for (const e of performance.getEntriesByType('resource')) {
+        const r = e.name.match(/sketchfab\.com\/(?:i\/)?models\/([0-9a-f]{32})\/(?!thumbnails)/i);
+        if (r && !/thumbnails|\.(jpe?g|png|webp)(\?|$)/i.test(e.name)) uid = r[1];
+      }
+    } catch {}
+    return uid;
   }
   async function sfCheck() {
     const uid = sfUid();
     if (uid === SF.uid) return;
-    SF.uid = uid; SF.items = []; SF.note = '';
-    if (!uid) { renderDock(true); return; }
+    SF.uid = uid; SF.items = []; SF.note = uid ? 'Checking this model…' : '';
+    renderDock(true);
+    if (!uid) return;
+    const info = await send({ type: 'sf-info', uid });
+    if (SF.uid !== uid) return;
+    if (!info || info.error) { SF.note = 'Couldn’t read this model' + (info && info.error ? ` (${info.error})` : '') + '.'; renderDock(true); return; }
+    const name = (info.name || 'Sketchfab model').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    if (!info.isDownloadable) { SF.note = `“${name}” — the author doesn’t allow downloads.`; renderDock(true); return; }
     try {
-      const info = await (await fetch(`/i/models/${uid}`, { credentials: 'include' })).json();
+      const res = await fetch(`/i/models/${uid}/download`, { credentials: 'include', headers: { accept: 'application/json' } });
       if (SF.uid !== uid) return;
-      const name = (info.name || 'Sketchfab model').replace(/[\\/:*?"<>|]+/g, ' ').trim();
-      if (!info.isDownloadable) { SF.note = 'The author doesn’t allow downloads of this model.'; renderDock(true); return; }
-      const res = await fetch(`/i/models/${uid}/download`, { credentials: 'include' });
-      if (SF.uid !== uid) return;
-      if (res.status === 401 || res.status === 403) { SF.note = 'Sign in to Sketchfab to download this model.'; renderDock(true); return; }
-      const d = await res.json();
-      const kinds = [['glb', `${name}.glb`, 'GLB'], ['gltf', `${name} (glTF).zip`, 'glTF'], ['usdz', `${name}.usdz`, 'USDZ'], ['source', `${name} (original).zip`, 'Original']];
-      for (const [k, fileName, label] of kinds) if (d[k] && d[k].url) SF.items.push({ url: d[k].url, type: 'model', name: fileName, display: name, label, size: d[k].size || 0, sf: k });
-      if (!SF.items.length) SF.note = 'No download formats were offered for this model.';
-    } catch { SF.note = ''; }
+      if (res.ok) {
+        const d = await res.json();
+        const kinds = [['glb', `${name}.glb`, 'GLB'], ['gltf', `${name} (glTF).zip`, 'glTF'], ['usdz', `${name}.usdz`, 'USDZ'], ['source', `${name} (original).zip`, 'Original']];
+        for (const [k, fileName, label] of kinds) if (d[k] && d[k].url) SF.items.push({ url: d[k].url, type: 'model', name: fileName, display: name, label, size: d[k].size || 0, sf: k });
+      }
+    } catch {}
+    if (!SF.items.length) SF.note = `“${name}” is downloadable. Use Sketchfab’s Download button (signed in) — ODM catches the file automatically.`;
+    else SF.note = '';
     renderDock(true);
   }
   function dockItems() {
@@ -690,7 +704,7 @@
     if (all) all.onclick = async () => { for (const it of items) await grab(it); toast(`Sent ${items.length} files to ODM`); };
   }
 
-  if (TOP && /(^|\.)sketchfab\.com$/.test(location.hostname)) { sfCheck(); setInterval(sfCheck, 1200); }
+  if (TOP && SF_HOST) { sfCheck(); setInterval(sfCheck, 1200); }
 
   // ---------- Extract images / Save page (asked by the popup, top frame only) ----------
   const abs = (u) => { try { return new URL(u, document.baseURI).href; } catch { return ''; } };

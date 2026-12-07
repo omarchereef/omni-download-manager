@@ -255,6 +255,15 @@ async function handle(msg, sender) {
         cookies: await cookiesFor(msg.url), userAgent: navigator.userAgent, category: msg.category,
       });
     }
+    case 'sf-info': {
+      // Sketchfab's public API (no sign-in needed) says whether the model can be downloaded
+      try {
+        const r = await fetch(`https://api.sketchfab.com/v3/models/${encodeURIComponent(msg.uid)}`);
+        if (!r.ok) return { error: 'Sketchfab replied ' + r.status };
+        const j = await r.json();
+        return { name: j.name, isDownloadable: !!j.isDownloadable, license: j.license && j.license.label };
+      } catch (e) { return { error: e.message }; }
+    }
     case 'screenshot': {
       let dataUrl = msg.dataUrl;
       if (!dataUrl) {
