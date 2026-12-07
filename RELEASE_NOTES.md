@@ -1,19 +1,23 @@
-## Omni Download Manager 1.4.4
+## Omni Download Manager 1.5.0
 
-### 🛠 Sketchfab fixes
-- Works when a model is opened in the **popup** over search, collections or a profile, not only on its own page.
-- The bubble always appears on a model and tells you what's possible: the formats, *the author doesn't allow downloads*, or *use Sketchfab's Download button* (ODM then catches the file).
+### ⚡ Much smaller updates
+- From now on, most updates download only ODM's own code and the browser extension (a few MB) instead of the whole installer, then restart ODM in seconds.
+- The full installer is used only when the app's engine (Electron) changes, or if the small update fails.
+- *This* update is still a full one, since the older versions don't know the new method yet.
 
-### ✨ Sketchfab support
-- On a Sketchfab model page, the 3D bubble at the bottom of the page now offers the model in every format the site provides (**GLB, glTF, USDZ** and the original files when available), with sizes. One click sends it to ODM, into *3D Models*.
-- It uses the same download that Sketchfab's own *Download* button gives you, so the model must be marked downloadable by its author, and you need to be signed in to Sketchfab. When that's not the case, the bubble says so.
+### 🫧 Page buttons you control
+- **✕ on the bubble:** hover the 3D/audio bubble at the bottom-right and click the small ✕ to hide it until the page is reloaded.
+- **👁 Show or hide per type:** in the extension popup, each type (videos, audio, images, 3D models) now has an eye button. It hides that type's buttons on pages while ODM **keeps detecting** them. Everything found still appears under *Found on this page* in the popup, including 3D models and Sketchfab files.
 
-> Reload the browser extension after updating (*Options › Browser extension*).
+### 🎨 Extension look
+- Slimmer Windows 11 style switches and thin scrollbars that match the rest of the UI (popup, panels and *Extract images*).
 
 ### ⬇️ Downloads
-- **`ODM-Setup-1.4.4-x64.exe`**: the installer (recommended).
-- **`ODM-1.4.4-Windows-x64-portable.zip`**: the portable version.
-- **`ODM-1.4.4-extension-…zip`**: the browser extension.
+- **`ODM-Setup-x64.exe`**: the installer (recommended).
+- **`ODM-Portable-x64.zip`**: the portable version.
+- **`ODM-1.5.0-extension-…zip`**: the browser extension.
+
+> Reload the browser extension after updating (*Options › Browser extension*).
 
 ### 💜 Support
 ODM is free. If it helps you, a tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)** means a lot.

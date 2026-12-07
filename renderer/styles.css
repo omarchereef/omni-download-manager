@@ -484,3 +484,4 @@ html.dark .upd-banner { background: linear-gradient(90deg, #005a9e, #1f7bd1); }
 .upd-banner .ub-bar { width: 120px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; flex: none; }
 .upd-banner .ub-bar i { display: block; height: 100%; background: #fff; transition: width .2s; }
 @keyframes updIn { from { opacity: 0; transform: translateY(-6px); } }
+.upd-banner .ub-s { margin-left: 8px; opacity: .8; font-size: 12px; }

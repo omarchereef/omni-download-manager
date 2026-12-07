@@ -11,6 +11,30 @@ Multi-connection downloads · smart categories · card view with previews · vid
   <a href="https://ba9chich.com/en/omarcherifx33"><img src="https://img.shields.io/badge/support-Ba9chich-e8557a" alt="Support on Ba9chich"></a>
 </p>
 
+## ⬇️ Download
+
+<table align="center">
+  <tr><th>Version</th><th>Download</th><th>Requirements</th></tr>
+  <tr>
+    <td><b>⭐ Installer (recommended)</b><br><sub>Installs in seconds, no admin rights, updates itself</sub></td>
+    <td align="center"><a href="https://github.com/OMC13/omni-download-manager/releases/latest/download/ODM-Setup-x64.exe"><img src="https://img.shields.io/badge/Download-Setup%20.exe-0067C0?style=for-the-badge&logo=windows&logoColor=white" alt="Download the installer"></a></td>
+    <td>Windows 10 / 11 (64-bit)</td>
+  </tr>
+  <tr>
+    <td><b>Portable</b><br><sub>Unzip and run <code>ODM.exe</code>, nothing installed</sub></td>
+    <td align="center"><a href="https://github.com/OMC13/omni-download-manager/releases/latest/download/ODM-Portable-x64.zip"><img src="https://img.shields.io/badge/Download-Portable%20.zip-555E6B?style=flat-square&logo=windows&logoColor=white" alt="Download the portable version"></a></td>
+    <td>Windows 10 / 11 (64-bit)</td>
+  </tr>
+  <tr>
+    <td><b>Source code</b><br><sub>For developers only</sub></td>
+    <td align="center"><a href="https://github.com/OMC13/omni-download-manager/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/Download-Source%20.zip-555E6B?style=flat-square&logo=github&logoColor=white" alt="Download the source code"></a></td>
+    <td>Node.js 22</td>
+  </tr>
+</table>
+
+<p align="center"><sub>Not sure? Take the <b>blue button</b>. Then open the file and follow the steps.<br>
+Windows may say <i>“Windows protected your PC”</i> the first time, because ODM isn't signed with a paid certificate: click <b>More info → Run anyway</b>.</sub></p>
+
 <p align="center">
   <img src="docs/screenshot-cards.png" width="49%" alt="Card view with previews (dark)">
   <img src="docs/screenshot-list.png" width="49%" alt="List view with details (light)">
@@ -20,19 +44,6 @@ Multi-connection downloads · smart categories · card view with previews · vid
 
 ---
 
-## ⬇️ Download
-
-| | File | Best for |
-|---|---|---|
-| **Installer** (recommended) | `ODM-Setup-x.y.z-x64.exe` | Everyday use. Installs for your account only (no administrator rights), adds Start menu and desktop shortcuts, and updates itself. |
-| **Portable** | `ODM-x.y.z-Windows-x64-portable.zip` | Unzip and run `ODM.exe`. Nothing is installed. |
-| **Source code** | `Source code (zip)` | Developers who want to build, study or improve ODM. |
-
-👉 **[Get the latest release](https://github.com/OMC13/omni-download-manager/releases/latest)**
-
-> Windows SmartScreen may show *“Windows protected your PC”* the first time, because ODM is not signed with a paid certificate. Click **More info → Run anyway**. ODM is fully open source, so you can read every line.
-
----
 
 ## ✨ What makes ODM different
 

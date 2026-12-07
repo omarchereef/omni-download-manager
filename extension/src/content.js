@@ -26,6 +26,8 @@
   let S = { enabled: true, video: true, audio: true, images: true, models: true, disabledSites: [] };
   const host = (() => { try { return (location.ancestorOrigins && location.ancestorOrigins.length) ? new URL(location.ancestorOrigins[location.ancestorOrigins.length - 1]).hostname : location.hostname; } catch { return location.hostname; } })();
   const on = (k) => S.enabled && S[k] && !S.disabledSites.includes(host);
+  // "show on page" (eye in the popup): hides the buttons/bubble only; detection keeps working
+  const show = (k) => on(k) && S['show_' + k] !== false;
   B.storage.local.get('settings').then((r) => { S = { ...S, ...(r.settings || {}) }; refresh(); });
   B.storage.onChanged.addListener((ch, a) => { if (a === 'local' && ch.settings) { S = { ...S, ...ch.settings.newValue }; refresh(); } });
 
@@ -134,7 +136,16 @@
     @keyframes orbin { from { transform: scale(.3); opacity: 0; } }
     .orb:hover { transform: scale(1.06); }
     .orb .n { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #fff; color: #3D5BF5; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+    .orb .dx { position: absolute; top: -4px; left: -4px; width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center;
+      background: rgba(32,32,38,.92); color: #fff; border: 1px solid rgba(255,255,255,.25); box-shadow: 0 2px 6px rgba(0,0,0,.3);
+      opacity: 0; transform: scale(.6); transition: opacity .15s, transform .15s; }
+    .orb:hover .dx { opacity: 1; transform: scale(1); }
+    .orb .dx:hover { background: #c42b1c; border-color: transparent; }
     .dock .panel { position: static; width: 340px; }
+    .panel .pb::-webkit-scrollbar { width: 6px; } .panel .pb::-webkit-scrollbar-track { background: transparent; }
+    .panel .pb::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }
+    .panel .pb::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.32); }
+    .panel .pb { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
     .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); pointer-events: none; background: rgba(32,32,36,.95); color: #fff; font-size: 13px; padding: 10px 16px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; gap: 8px; align-items: center; animation: pin .2s; }
     .toast svg { color: #6ccb5f; }
   </style><div class="layer" id="L"></div>`;
@@ -168,7 +179,7 @@
     if (!el.isConnected) return false;
     const r = el.getBoundingClientRect();
     if (el.tagName === 'VIDEO') {
-      if (!on('video')) return false;
+      if (!show('video')) return false;
       if (r.width < 200 || r.height < 110) return false;
       if (el.duration && isFinite(el.duration) && el.duration < 5) return false;
       // GIF-like hover previews: small, muted, looping and very short
@@ -176,7 +187,7 @@
       if (!el.currentSrc && !el.src && !el.querySelector('source') && el.readyState === 0) return false;
       return true;
     }
-    if (!on('audio')) return false;
+    if (!show('audio')) return false;
     return r.width >= 120 && r.height >= 20;
   }
   const fsActive = () => !!document.fullscreenElement;
@@ -229,7 +240,7 @@
   }
 
   function scan() {
-    if (!on('video') && !on('audio')) return;
+    if (!show('video') && !show('audio')) return;
     document.querySelectorAll('video, audio').forEach((el) => track(el));
     // shadow roots of common players (one level)
     document.querySelectorAll('*').length < 6000 && document.querySelectorAll('[id],[class]').forEach((n) => {
@@ -489,16 +500,16 @@
   let mmT = 0;
   document.addEventListener('mousemove', (e) => {
     mouse = { x: e.clientX, y: e.clientY };
-    if (!on('images') && !on('video')) return;
+    if (!show('images') && !show('video')) return;
     const now = Date.now();
     if (now - mmT < 70) return;
     mmT = now;
     const ib = imgBtn.getBoundingClientRect();
     if (curImg && e.clientX >= ib.left - 4 && e.clientX <= ib.right + 4 && e.clientY >= ib.top - 4 && e.clientY <= ib.bottom + 4) return;
-    if (on('video')) {
+    if (show('video')) {
       for (const el of document.elementsFromPoint(e.clientX, e.clientY).slice(0, 12)) if (el.tagName === 'VIDEO') { track(el); kick(); break; }
     }
-    const img = on('images') ? imageAt(e.clientX, e.clientY) : null;
+    const img = show('images') ? imageAt(e.clientX, e.clientY) : null;
     if (img && imgOk(img)) { clearTimeout(hideT); if (img !== curImg) showImgBtn(img); }
     else if (curImg) { clearTimeout(hideT); hideT = setTimeout(hideImgBtn, 250); }
   }, { passive: true, capture: true });
@@ -530,7 +541,7 @@
     return null;
   }
   function scanVoices() {
-    if (!CHAT || !on('audio')) return;
+    if (!CHAT || !show('audio')) return;
     const found = new Set();
     document.querySelectorAll('[aria-label]').forEach((b) => {
       const l = (b.getAttribute('aria-label') || '').trim();
@@ -554,7 +565,7 @@
   }
   function positionVoices() {
     for (const [bub, v] of voices) {
-      if (!bub.isConnected || !on('audio')) { v.btn.remove(); voices.delete(bub); continue; }
+      if (!bub.isConnected || !show('audio')) { v.btn.remove(); voices.delete(bub); continue; }
       const r = bub.getBoundingClientRect();
       if (!visibleRect(r)) { v.btn.style.display = 'none'; continue; }
       v.btn.style.display = 'grid';
@@ -607,7 +618,7 @@
   // ---------- 3D models / background audio dock (top frame only) ----------
   const MODEL_RE = /\.(glb|gltf|fbx|obj|stl|usdz|usd|ply|3ds|dae|blend|3mf|vrm|abc)(\?|#|$)/i;
   let sniffed = [];
-  let dock = null, dockOpen = false;
+  let dock = null, dockOpen = false, dockClosed = false;
   function domModels() {
     const out = new Map();
     const add = (u, name) => {
@@ -676,11 +687,11 @@
   let dockSig = '';
   function renderDock(force) {
     if (!TOP) return;
-    const items = dockItems();
+    const items = dockClosed ? [] : dockItems().filter((x) => show(x.type === 'model' ? 'models' : 'audio'));
     const sig = dockOpen + '|' + items.map((x) => x.url + x.size).join(',');
     if (!force && sig === dockSig && (dock || !items.length)) return;
     dockSig = sig;
-    const sfNote = on('models') && SF.note;
+    const sfNote = !dockClosed && show('models') && SF.note;
     if (!items.length && !sfNote) { if (dock) { dock.remove(); dock = null; } return; }
     if (!dock) { dock = document.createElement('div'); dock.className = 'dock'; L.appendChild(dock); dock.addEventListener('mousedown', (e) => e.stopPropagation()); }
     const models = items.filter((x) => x.type === 'model'), audio = items.filter((x) => x.type === 'audio');
@@ -690,8 +701,11 @@
         ${sfNote ? `<div class="sec">Sketchfab</div><div class="msg">${esc(SF.note)}</div>` : ''}
         ${audio.length ? `<div class="sec">Audio · ${audio.length}</div>${audio.map((x) => row(x, items.indexOf(x))).join('')}` : ''}
         </div>${items.length > 1 ? `<div class="pf" style="justify-content:flex-end"><span class="f" data-all style="height:30px;color:#7fd4ff;font-weight:600">${ic('arrow_download')} Download all</span></div>` : ''}</div>` : '') +
-      `<div class="orb" title="${models.length ? models.length + ' 3D model(s)' : ''}${models.length && audio.length ? ' · ' : ''}${audio.length ? audio.length + ' audio file(s)' : ''} — ODM">${ic(models.length || sfNote ? 'cube' : 'music_note_2', 24)}${items.length ? `<span class="n">${items.length}</span>` : ''}</div>`;
-    dock.querySelector('.orb').onclick = () => { dockOpen = !dockOpen; renderDock(true); };
+      `<div class="orb" title="${models.length ? models.length + ' 3D model(s)' : ''}${models.length && audio.length ? ' · ' : ''}${audio.length ? audio.length + ' audio file(s)' : ''} — ODM">${ic(models.length || sfNote ? 'cube' : 'music_note_2', 24)}${items.length ? `<span class="n">${items.length}</span>` : ''}<span class="dx" title="Hide until the page is reloaded">${ic('dismiss', 10)}</span></div>`;
+    dock.querySelector('.orb').onclick = (e) => {
+      if (e.target.closest('.dx')) { dockClosed = true; dockOpen = false; renderDock(true); return; }
+      dockOpen = !dockOpen; renderDock(true);
+    };
     const x = dock.querySelector('[data-x]'); if (x) x.onclick = () => { dockOpen = false; renderDock(true); };
     const grab = async (it, rowEl) => {
       const r = await send({ type: 'download-url', url: it.url, category: it.type === 'model' ? 'model' : 'audio', pageUrl: location.href, ...(it.sf ? { fileName: it.name } : {}) });
@@ -773,6 +787,7 @@
     if (msg.type === 'collect-images') { reply({ title: document.title, url: location.href, images: collectImages() }); return; }
     if (msg.type === 'collect-page') { try { reply(snapshotPage()); } catch (e) { reply({ error: e.message }); } return; }
     if (msg.type === 'toast') toast(msg.text);
+    if (msg.type === 'page-items') { reply({ items: dockItems().map(({ url, type, name, display, label, size }) => ({ url, type, name, display, label, size })), note: on('models') ? SF.note : '' }); return; }
   });
 
   // ---------- main loop ----------

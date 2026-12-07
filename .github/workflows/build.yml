@@ -58,8 +58,18 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content package.json | ConvertFrom-Json).version
+          $ev = (Get-Content node_modules/electron/package.json | ConvertFrom-Json).version
           Rename-Item dist/ODM-win32-x64 "Omni Download Manager"
           Compress-Archive -Path "dist/Omni Download Manager" -DestinationPath "dist/ODM-$v-Windows-x64-portable.zip"
+          # small update: only the app code + the browser extension (used when Electron didn't change)
+          New-Item -ItemType Directory dist/upd | Out-Null
+          Copy-Item "dist/Omni Download Manager/resources/app.asar" dist/upd/
+          Copy-Item -Recurse "dist/Omni Download Manager/resources/extension" dist/upd/
+          Compress-Archive -Path dist/upd/* -DestinationPath "dist/ODM-update-$v-electron-$ev.zip"
+          # fixed names, so the README buttons always point at the newest files
+          Copy-Item "dist/ODM-Setup-$v-x64.exe" dist/ODM-Setup-x64.exe
+          Copy-Item "dist/ODM-$v-Windows-x64-portable.zip" dist/ODM-Portable-x64.zip
+          Get-ChildItem dist -File | Select-Object Name, Length
           Compress-Archive -Path extension/chromium/* -DestinationPath "dist/ODM-$v-extension-chrome-edge-opera.zip"
           Compress-Archive -Path extension/firefox/* -DestinationPath "dist/ODM-$v-extension-firefox.zip"
       - uses: actions/upload-artifact@v4

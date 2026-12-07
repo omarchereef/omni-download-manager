@@ -878,7 +878,7 @@ const PANES = {
         <div class="tool">${icon(u.status === 'available' ? 'arrow_download' : u.status === 'uptodate' ? 'checkmark_circle_f' : 'arrow_sync', 'xl')}
           <div class="grow"><b>${line}</b><small>Current version ${esc(u.current)}${u.checkedAt ? ' · last checked ' + fmtDate(u.checkedAt) : ''}${S.repo ? ` · <a class="link" data-gh>github.com/${esc(S.repo)}</a>` : ''}</small>
           ${u.status === 'downloading' ? `<div class="progress" style="margin-top:8px"><i style="width:${Math.round((u.progress || 0) * 100)}%"></i></div>` : ''}</div>
-          ${u.status === 'available' && l && l.asset ? `<button class="btn accent" data-up="install" ${busy ? 'disabled' : ''}>${icon('arrow_download')} Download & install</button>`
+          ${u.status === 'available' && l && (l.asset || l.patch) ? `<button class="btn accent" data-up="install" ${busy ? 'disabled' : ''}>${icon('arrow_download')} ${l.patch ? `Update (${fmtBytes(l.patch.size)})` : 'Download & install'}</button>`
             : `<button class="btn" data-up="check" ${busy || u.status === 'disabled' ? 'disabled' : ''}>${busy ? '<div class="spinner" style="width:16px;height:16px"></div>' : icon('arrow_sync')} Check now</button>`}</div>
         ${l && u.status === 'available' ? `<h4>What's new in ${esc(l.name)}</h4><div class="notes">${esc(l.notes || 'No release notes.')}</div>
           <p style="font-size:12px;color:var(--text-3)">The update installs for your account only — no administrator rights needed. Your downloads and settings are kept.</p>` : ''}
@@ -1193,7 +1193,7 @@ function renderUpdBanner(u) {
   }
   const failed = u.status === 'error';
   if (!failed) delete el.dataset.busy;
-  el.innerHTML = `<span class="ub-ic">${icon('arrow_sync')}</span><span class="ub-t"><b>${failed ? 'Update failed — try again' : 'New update available'}</b><span class="ub-v">v${esc(v)}</span></span>
+  el.innerHTML = `<span class="ub-ic">${icon('arrow_sync')}</span><span class="ub-t"><b>${failed ? 'Update failed — try again' : 'New update available'}</b><span class="ub-v">v${esc(v)}</span>${u.latest.patch ? `<span class="ub-s">· ${fmtBytes(u.latest.patch.size)}</span>` : ''}</span>
     <button class="ub-more" data-ub="notes">What’s new</button><button class="ub-go" data-ub="install">${failed ? 'Retry' : 'Update now'}</button><button class="ub-x" data-ub="x" title="Later">${icon('dismiss')}</button>`;
 }
 $('#upd-banner').addEventListener('click', async (e) => {

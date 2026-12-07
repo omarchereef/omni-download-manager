@@ -406,7 +406,7 @@ ipcMain.handle('win-close', (e) => BrowserWindow.fromWebContents(e.sender)?.clos
 ipcMain.handle('open-main', () => showWindow());
 
 // ---------- updates (GitHub Releases) ----------
-const updater = new Updater({ repo: REPO, currentVersion: app.getVersion() });
+const updater = new Updater({ repo: REPO, currentVersion: app.getVersion(), packaged: app.isPackaged, resourcesDir: process.resourcesPath, exe: app.getPath('exe'), workDir: path.join(app.getPath('userData'), 'update') });
 updater.on('state', (st) => send('update-state', st));
 let notifiedVersion = '';
 async function autoCheck() {
