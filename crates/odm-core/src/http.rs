@@ -126,3 +126,25 @@ pub async fn fetch_verified(
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
+
+/// A small picture of a web page's video, for the card view.
+pub async fn picture(url: &str) -> Option<Vec<u8>> {
+    const MAX: usize = 5 << 20;
+    let url = Url::parse(url)
+        .ok()
+        .filter(|u| matches!(u.scheme(), "http" | "https"))?;
+    let (mut res, _) = get(&client().ok()?, &url, &HeaderMap::new(), &[], None)
+        .await
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let mut data = vec![];
+    while let Some(part) = res.chunk().await.ok()? {
+        data.extend_from_slice(&part);
+        if data.len() > MAX {
+            return None;
+        }
+    }
+    Some(data)
+}

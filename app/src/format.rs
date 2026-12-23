@@ -50,6 +50,21 @@ pub fn date(ms: i64) -> String {
     }
 }
 
+/// "7:5" and "07:05" are the same time. None = not a time.
+pub fn time_of_day(s: &str) -> Option<String> {
+    let (h, m) = s.split_once(':')?;
+    let (h, m) = (h.trim().parse::<u8>().ok()?, m.trim().parse::<u8>().ok()?);
+    (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
+}
+
+pub fn is_date(s: &str) -> bool {
+    s.len() == 10 && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
+}
+
+pub fn today() -> String {
+    Local::now().format("%Y-%m-%d").to_string()
+}
+
 pub fn percent(v: &View) -> f64 {
     if v.size > 0.0 {
         (v.downloaded / v.size * 100.0).min(100.0)
@@ -87,5 +102,8 @@ mod tests {
         assert_eq!(name("a ملف.pdf"), "a ملف.pdf");
         assert_eq!(name("1 ملف.pdf"), "\u{200e}1 ملف.pdf");
         assert_eq!(date(0), "");
+        assert_eq!(time_of_day("7:5").as_deref(), Some("07:05"));
+        assert_eq!(time_of_day("24:00"), None);
+        assert!(is_date("2026-12-31") && !is_date("2026-13-01") && !is_date("31"));
     }
 }

@@ -20,7 +20,10 @@ mod win {
                 Gdi::ClientToScreen,
             },
             System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject},
-            UI::WindowsAndMessaging::{GetClientRect, SW_RESTORE, SetForegroundWindow, ShowWindow},
+            UI::WindowsAndMessaging::{
+                GetClientRect, HWND_TOPMOST, SW_RESTORE, SWP_NOMOVE, SWP_NOSIZE,
+                SetForegroundWindow, SetWindowPos, ShowWindow,
+            },
         },
         core::{BOOL, HSTRING},
     };
@@ -79,6 +82,21 @@ mod win {
             // SAFETY: takes no pointers
             unsafe {
                 let _ = ShowWindow(h, SW_RESTORE);
+                let _ = SetForegroundWindow(h);
+            }
+        }
+    }
+
+    /// Shows a new window in front of the others. `on_top`: it stays there, because the browser that asked
+    /// for it is in front.
+    pub fn raise(window: &Window, on_top: bool) {
+        if let Some(h) = hwnd(window) {
+            // SAFETY: takes no pointers
+            unsafe {
+                if on_top {
+                    let flags = SWP_NOMOVE | SWP_NOSIZE;
+                    let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+                }
                 let _ = SetForegroundWindow(h);
             }
         }
@@ -174,6 +192,7 @@ mod other {
     pub fn bring_to_front(window: &Window) {
         window.activate_window();
     }
+    pub fn raise(_: &Window, _: bool) {}
     pub fn has_mica(_: &Window, _: bool) -> bool {
         false
     }

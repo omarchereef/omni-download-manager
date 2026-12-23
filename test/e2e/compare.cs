@@ -7,6 +7,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -114,11 +115,12 @@ static class Compare {
     Click(W / 2, H - 14); // the status bar: nothing to press there
     Thread.Sleep(600);
     // the first start of 1.x offers the media engine: Esc closes it
-    keybd(0x1B);
+    keybd((byte)(name == "tour" ? 0x0D : 0x1B));
     Thread.Sleep(1200);
     Shot("active");
     foreach (var at in new[] { new Point(230, 20), new Point(60, H - 60), new Point(W - 80, 60) })
       using (var b = Grab(new Rectangle(at.X, at.Y, 1, 1))) Console.WriteLine(" background at " + at + ": " + b.GetPixel(0, 0));
+    if (name == "tour") { Tour(w, a[5], a[1]); Kill(); return; }
     if (a.Length > 5) { Kill(); return; } // only the picture was wanted
     Console.WriteLine(" memory with the window: " + Memory());
 
@@ -164,4 +166,72 @@ static class Compare {
   }
   [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   static void keybd(byte k) { keybd_event(k, 0, 0, UIntPtr.Zero); keybd_event(k, 0, 2, UIntPtr.Zero); }
+
+  // ---------- every window of the version without web pages, and one real download asked for by "the browser" ----------
+  const string Token = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out Box b);
+  struct Box { public int L, T, R, B; }
+
+  static string Ask(string route, string body) {
+    var r = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:6812/api/" + route);
+    r.Method = "POST"; r.ContentType = "application/json"; r.Timeout = 90000;
+    r.Headers.Add("Origin", "chrome-extension://abcdefghijklmnopabcdefghijklmnop");
+    r.Headers.Add("X-ODM-Token", Token);
+    using (var to = new StreamWriter(r.GetRequestStream())) to.Write(body);
+    try { using (var from = new StreamReader(r.GetResponse().GetResponseStream())) return from.ReadToEnd(); }
+    catch (WebException e) { return e.Response == null ? e.Message : new StreamReader(e.Response.GetResponseStream()).ReadToEnd(); }
+  }
+  /// Waits for the window with this title (a part of it) of the app.
+  static Box Named(string title, int seconds) {
+    var ids = new HashSet<uint>(Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).Select(p => (uint)p.Id));
+    var b = new Box();
+    for (int i = 0; i < seconds * 5 && b.R == 0; i++, Thread.Sleep(200))
+      EnumWindows((w, _) => {
+        uint pid; GetWindowThreadProcessId(w, out pid);
+        var s = new StringBuilder(300); GetWindowText(w, s, 300);
+        if (ids.Contains(pid) && IsWindowVisible(w) && s.ToString().Contains(title)) GetWindowRect(w, out b);
+        return b.R == 0;
+      }, IntPtr.Zero);
+    Console.WriteLine(" window \"" + title + "\": " + (b.R == 0 ? "MISSING" : (b.R - b.L) + " x " + (b.B - b.T)));
+    Thread.Sleep(700);
+    return b;
+  }
+  static string Sha(string file) {
+    using (var f = File.OpenRead(file)) using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(f));
+  }
+
+  static void Tour(IntPtr main, string original, string data) {
+    var right = W - 8;
+    Click(right - 48, 146); Thread.Sleep(1500); Shot("cards");
+    Console.WriteLine(" memory with cards: " + Memory());
+    Click(486, 65); Thread.Sleep(900);
+    foreach (var tab in Enumerable.Range(0, 7)) { Click(150, 118 + 36 * tab); Thread.Sleep(900); Shot("options" + tab); }
+    keybd(0x1B); Thread.Sleep(400);
+    Click(430, 65); Thread.Sleep(900); Shot("schedule"); keybd(0x1B); Thread.Sleep(400);
+    Click(68, 65); Thread.Sleep(900); Shot("add"); keybd(0x1B); Thread.Sleep(400);
+
+    Console.WriteLine(" before it is allowed: " + Ask("download", "{\"url\":\"https://example.com/a.zip\"}"));
+    Console.WriteLine(" pair: " + Ask("pair", "{\"token\":\"" + Token + "\",\"browser\":\"Google Chrome\"}"));
+    var b = Named("Connect a browser", 10); Shot("pair");
+    Click(b.R - 8 - 20 - 112 - 8 - 56, b.B - 8 - 30); Thread.Sleep(800);
+    Console.WriteLine(" pair again: " + Ask("pair", "{\"token\":\"" + Token + "\",\"browser\":\"Google Chrome\"}"));
+
+    var url = "https://github.com/omarchereef/omni-download-manager/releases/latest/download/ODM-Setup-x64.exe";
+    Console.WriteLine(" download: " + Ask("download", "{\"url\":\"" + url + "\"}"));
+    Named("Download file info", 20); Shot("info");
+    keybd(0x0D); Thread.Sleep(500); Named("ODM-Setup", 10); Shot("progress");
+    Named("Download complete", 90); Shot("complete");
+    var got = Directory.Exists("C:\\x") ? Directory.GetFiles("C:\\x", "ODM-Setup*.exe", SearchOption.AllDirectories).FirstOrDefault() : null;
+    Console.WriteLine(" file: " + (got == null ? "MISSING" : got + (Sha(got) == Sha(original) ? ", the same as the original" : ", DIFFERENT")));
+
+    var tools = Path.Combine(data, "tools");
+    for (int i = 0; i < 90 && !(Directory.Exists(tools) && Directory.GetFiles(tools, "*.exe", SearchOption.AllDirectories).Length >= 3); i++) Thread.Sleep(2000);
+    Console.WriteLine(" media engine: " + (Directory.Exists(tools) ? string.Join(", ", Directory.GetFiles(tools, "*.exe", SearchOption.AllDirectories).Select(Path.GetFileName)) : "MISSING"));
+    Thread.Sleep(3000); Shot("engine");
+    foreach (var page in new[] { "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "https://vimeo.com/1084537", "https://archive.org/details/BigBuckBunny_124" }) {
+      var r = Ask("probe", "{\"pageUrl\":\"" + page + "\"}");
+      Console.WriteLine(" qualities of " + page + ": " + r.Substring(0, Math.Min(400, r.Length)));
+    }
+    Console.WriteLine(" memory at the end: " + Memory());
+  }
 }

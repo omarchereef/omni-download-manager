@@ -6,6 +6,7 @@
 mod assets;
 mod channel;
 mod format;
+mod look;
 mod main_window;
 mod native;
 // shared with the Tauri version for as long as both exist
@@ -15,16 +16,22 @@ mod platform;
 #[path = "../../src-tauri/src/profile.rs"]
 mod profile;
 mod shell;
+mod small;
 mod theme;
+mod thumbs;
+mod ui;
+mod view;
 
-use std::sync::{Arc, atomic::Ordering::Relaxed};
-
-use gpui_kit::{
-    AnyWindowHandle, App, AppContext, AsyncApp, Bounds, Entity, QuitMode, Task, TitlebarOptions,
-    WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
+use std::{
+    collections::HashMap,
+    sync::{Arc, atomic::Ordering::Relaxed},
 };
-use main_window::MainWindow;
-use shell::Command;
+
+use gpui_kit::{App, AppContext, AsyncApp, Context, QuitMode, Task, Window, px, size};
+use main_window::{MainWindow, options::Tab};
+use odm_core::View;
+use shell::{Command, Shell};
+use small::{InfoWindow, Open, PairWindow, ProgressWindow, open_info, open_pair, open_progress};
 
 /// Without a console, this file is the only trace of a crash.
 fn keep_crash_log() {
@@ -41,66 +48,162 @@ fn keep_crash_log() {
     }));
 }
 
-type Open = (AnyWindowHandle, Entity<MainWindow>);
-
-fn open_main(
-    core: Arc<odm_core::App>,
-    tell: shell::Sender,
-    cx: &mut App,
-) -> Task<gpui_kit::Result<Open>> {
-    let bounds = Bounds::centered(None, size(px(1240.), px(760.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        window_min_size: Some(size(px(860.), px(520.))),
-        titlebar: Some(TitlebarOptions {
-            title: Some(channel::NAME.into()),
-            appears_transparent: true,
-            traffic_light_position: None,
-        }),
-        window_background: if platform::is_win11() {
-            WindowBackgroundAppearance::MicaBackdrop
-        } else {
-            WindowBackgroundAppearance::Opaque
-        },
-        // progress in a window that is not in front is as smooth as in front
-        inactive_frame_interval: None,
-        ..WindowOptions::default()
-    };
+fn open_main(core: Arc<Shell>, cx: &mut App) -> Task<gpui_kit::Result<Open<MainWindow>>> {
+    let least = size(px(900.), px(560.));
+    let mut best = size(px(1240.), px(760.));
+    // small screens: leave room for the taskbar
+    if let Some(screen) = cx.primary_display() {
+        let room = screen.bounds().size;
+        best.width = best.width.min(room.width - px(24.)).max(least.width);
+        best.height = best.height.min(room.height - px(72.)).max(least.height);
+    }
+    let options = look::options(channel::NAME, best, Some(least), cx);
     gpui_kit::open_window(options, cx, move |window, cx| {
-        cx.new(|cx| MainWindow::new(core, tell, window, cx))
+        cx.new(|cx| MainWindow::new(core, window, cx))
     })
 }
 
-/// Handles everything that comes from outside the window, for as long as ODM runs.
+/// The windows that are open now. A closed one gives its memory back.
+struct Windows {
+    core: Arc<Shell>,
+    main: Option<Open<MainWindow>>,
+    infos: Vec<Open<InfoWindow>>,
+    /// by the id of the download
+    progress: HashMap<String, Open<ProgressWindow>>,
+    pair: Option<Open<PairWindow>>,
+}
+
+/// False when the window is closed.
+fn update<V: 'static>(
+    (window, view): &Open<V>,
+    cx: &mut AsyncApp,
+    f: impl FnOnce(&mut V, &mut Window, &mut Context<V>),
+) -> bool {
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |v, cx| f(v, window, cx))
+        })
+        .is_ok()
+}
+
+impl Windows {
+    fn in_main(
+        &mut self,
+        cx: &mut AsyncApp,
+        f: impl FnOnce(&mut MainWindow, &mut Window, &mut Context<MainWindow>),
+    ) -> bool {
+        let there = self.main.as_ref().is_some_and(|w| update(w, cx, f));
+        if !there {
+            self.main = None;
+        }
+        there
+    }
+
+    async fn show_main(&mut self, cx: &mut AsyncApp) {
+        if !self.in_main(cx, |_, window, _| native::bring_to_front(window)) {
+            let core = self.core.clone();
+            self.main = cx.update(|cx| open_main(core, cx)).await.ok();
+        }
+    }
+
+    async fn show_progress(&mut self, id: String, cx: &mut AsyncApp) {
+        if let Some(w) = self.progress.get(&id)
+            && update(w, cx, |_, window, _| native::bring_to_front(window))
+        {
+            return;
+        }
+        let Some(item) = self.core.manager.get(&id) else {
+            return;
+        };
+        let core = self.core.clone();
+        if let Ok(w) = cx.update(|cx| open_progress(core, item, cx)).await {
+            self.progress.insert(id, w);
+        }
+    }
+
+    async fn show_pair(&mut self, cx: &mut AsyncApp) {
+        let front = |w| update(w, cx, |_, window, _| native::bring_to_front(window));
+        if self.pair.as_ref().is_some_and(front) {
+            return;
+        }
+        if let Some(who) = self.core.pairing.pending() {
+            let core = self.core.clone();
+            self.pair = cx.update(|cx| open_pair(core, who, cx)).await.ok();
+        }
+    }
+
+    fn list_changed(&mut self, cx: &mut AsyncApp) {
+        self.in_main(cx, |w, _, cx| w.reload(cx));
+        let m = self.core.manager.clone();
+        self.progress.retain(|id, w| {
+            let item = m.get(id);
+            update(w, cx, |w, window, cx| w.show(item, window, cx))
+        });
+    }
+
+    fn progressed(&mut self, list: Vec<View>, speed: f64, cx: &mut AsyncApp) {
+        for v in &list {
+            if let Some(w) = self.progress.get(&v.id)
+                && !update(w, cx, |w, window, cx| w.show(Some(v.clone()), window, cx))
+            {
+                self.progress.remove(&v.id);
+            }
+        }
+        self.in_main(cx, |w, _, cx| w.progress(list, speed, cx));
+    }
+
+    fn look(&mut self, cx: &mut AsyncApp) {
+        self.in_main(cx, |w, window, cx| w.look(window, cx));
+        self.infos
+            .retain(|w| update(w, cx, |w, window, cx| w.look(window, cx)));
+        self.progress
+            .retain(|_, w| update(w, cx, |w, window, cx| w.look(window, cx)));
+        self.pair
+            .take_if(|w| !update(w, cx, |w, window, cx| w.look(window, cx)));
+    }
+}
+
+/// Handles everything that comes from outside the windows, for as long as ODM runs.
 async fn serve(
-    core: Arc<odm_core::App>,
+    core: Arc<Shell>,
     tell: shell::Sender,
     commands: async_channel::Receiver<Command>,
     cx: &mut AsyncApp,
 ) {
-    let tray = native::tray(tell.clone());
-    let mut open: Option<Open> = None;
+    let tray = native::tray(tell);
+    let mut w = Windows {
+        core: core.clone(),
+        main: None,
+        infos: vec![],
+        progress: HashMap::new(),
+        pair: None,
+    };
     if !std::env::args().any(|a| a == "--hidden") {
-        open = cx
-            .update(|cx| open_main(core.clone(), tell.clone(), cx))
-            .await
-            .ok();
+        w.show_main(cx).await;
     }
     while let Ok(command) = commands.recv().await {
         let m = &core.manager;
         match command {
-            Command::Show => {
-                let there = open.as_ref().is_some_and(|(w, _)| {
-                    w.update(cx, |_, window, _| native::bring_to_front(window))
-                        .is_ok()
-                });
-                if !there {
-                    open = cx
-                        .update(|cx| open_main(core.clone(), tell.clone(), cx))
-                        .await
-                        .ok();
+            Command::Show => w.show_main(cx).await,
+            Command::ShowInfo(d) => {
+                let core = core.clone();
+                w.infos.retain(|w| update(w, cx, |_, _, _| {}));
+                if let Ok(info) = cx.update(|cx| open_info(core, *d, cx)).await {
+                    w.infos.push(info);
                 }
             }
+            Command::ShowProgress(id) => w.show_progress(id, cx).await,
+            Command::CloseProgress(id) => {
+                if let Some(w) = w.progress.remove(&id) {
+                    update(&w, cx, |_, window, _| window.remove_window());
+                }
+            }
+            Command::ShowPair => w.show_pair(cx).await,
+            Command::ShowUpdates => {
+                w.show_main(cx).await;
+                w.in_main(cx, |w, window, cx| w.options(Tab::Updates, window, cx));
+            }
+            Command::Reveal(path) => cx.update(|cx| cx.reveal_path(&path)),
             Command::StartQueue => m.start_queue(),
             Command::PauseAll => m.pause_all(),
             Command::Quit => {
@@ -119,25 +222,14 @@ async fn serve(
                         channel::NAME.to_string()
                     }));
                 }
-                update(&mut open, cx, |w, cx| w.reload(cx));
+                w.list_changed(cx);
             }
-            Command::Progress(list, speed) => {
-                update(&mut open, cx, |w, cx| w.progress(list, speed, cx))
+            Command::Progress(list, speed) => w.progressed(list, speed, cx),
+            Command::QueueChanged => w.list_changed(cx),
+            Command::StateChanged => {
+                w.in_main(cx, |w, _, cx| w.state_changed(cx));
             }
-            Command::QueueChanged => update(&mut open, cx, |w, cx| w.reload(cx)),
-        }
-    }
-}
-
-fn update(
-    open: &mut Option<Open>,
-    cx: &mut AsyncApp,
-    f: impl FnOnce(&mut MainWindow, &mut gpui_kit::Context<MainWindow>),
-) {
-    if let Some((w, view)) = open {
-        // a closed window gives its memory back
-        if w.update(cx, |_, _, cx| view.update(cx, f)).is_err() {
-            *open = None;
+            Command::ThemeChanged => w.look(cx),
         }
     }
 }

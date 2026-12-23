@@ -4,7 +4,7 @@ name: Native preview
 on:
   push:
     branches: ['claude/**']
-    paths: ['app/**', 'crates/**', 'src-tauri/src/platform.rs', 'src-tauri/src/profile.rs', 'renderer/icons.js', 'Cargo.*', 'test/e2e/compare.cs', '.github/workflows/native-preview.yml']
+    paths: ['app/**', 'extension/**', 'build/**', 'crates/**', 'src-tauri/src/platform.rs', 'src-tauri/src/profile.rs', 'renderer/icons.js', 'Cargo.*', 'test/e2e/compare.cs', '.github/workflows/native-preview.yml']
 
 permissions:
   contents: read
@@ -27,17 +27,20 @@ jobs:
       - run: rustup update stable --no-self-update
       - uses: Swatinem/rust-cache@v2
         with: { shared-key: native, cache-on-failure: true }
-      - run: cargo build --release --locked -p odm-app
+      - name: NSIS
+        shell: powershell
+        run: if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - run: node build/native-win.js
       - uses: actions/upload-artifact@v4
-        with: { name: ODM-Preview, path: target/release/ODM-Preview.exe }
+        with: { name: ODM-Preview, path: dist/*.exe }
       - name: Install the others
         shell: powershell
         run: |
           gh release download --pattern "ODM-Setup-x64.exe" --dir real
           gh run download 51373341668 --name ODM-Beta --dir beta
-          foreach ($f in Get-ChildItem real, beta -Filter *.exe) { (Start-Process $f.FullName /S -PassThru).WaitForExit() }
+          foreach ($f in Get-ChildItem real, beta, dist -Filter *.exe) { (Start-Process $f.FullName /S -PassThru).WaitForExit() }
           Start-Sleep 4
-          foreach ($n in 'ODM.exe', 'ODM-Beta.exe') { cmd /c "taskkill /IM $n /T /F 2>&1" }
+          foreach ($n in 'ODM.exe', 'ODM-Beta.exe', 'ODM-Preview.exe') { cmd /c "taskkill /IM $n /T /F 2>&1" }
           mkdir shots | Out-Null
           Add-Type -Path test\e2e\compare.cs -ReferencedAssemblies System.Drawing, System.Management, System.Core -OutputAssembly compare.exe -OutputType ConsoleApplication
           exit 0
@@ -45,10 +48,11 @@ jobs:
         shell: cmd
         run: |
           set P=%LOCALAPPDATA%\Programs
-          compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" native shots
+          compare.exe "%P%\Omni Download Manager Preview\ODM-Preview.exe" "%APPDATA%\ODM Preview" native shots
           compare.exe "%P%\Omni Download Manager Beta\ODM-Beta.exe" "%APPDATA%\ODM Beta" beta1 shots
           compare.exe "%P%\Omni Download Manager\ODM.exe" "%APPDATA%\ODM" released shots
-          compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" native-dark shots dark
+          compare.exe "%P%\Omni Download Manager Preview\ODM-Preview.exe" "%APPDATA%\ODM Preview" native-dark shots dark
+          compare.exe "%P%\Omni Download Manager Preview\ODM-Preview.exe" "%APPDATA%\ODM Preview" tour shots light real\ODM-Setup-x64.exe
           if exist "%APPDATA%\ODM Preview\crash.txt" type "%APPDATA%\ODM Preview\crash.txt"
           exit /b 0
       - uses: actions/upload-artifact@v4

@@ -74,7 +74,7 @@ const BROWSERS: [Browser; 7] = [
     },
 ];
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Found {
     pub id: &'static str,
     pub name: &'static str,
@@ -83,7 +83,7 @@ pub struct Found {
     pub exe: PathBuf,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Installed {
     pub folder: PathBuf,
     pub target: PathBuf,

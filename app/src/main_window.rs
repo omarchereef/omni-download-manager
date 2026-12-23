@@ -1,6 +1,10 @@
 //! The main window: categories, the list of downloads and its commands.
+mod add;
+mod categories;
 mod dialogs;
 mod draw;
+pub mod options;
+mod schedule;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -13,17 +17,21 @@ use dialogs::Dialog;
 use gpui_kit::{
     Context, Entity, FocusHandle, KeyDownEvent, Modifiers, Pixels, Point, ScrollHandle,
     ScrollStrategy, SharedString, Subscription, UniformListScrollHandle, Window,
-    WindowBackgroundAppearance,
     component::input::{InputEvent, InputState},
+    point,
     prelude::*,
+    px,
 };
-use odm_core::{App, Category, Status, View, ext_of};
+use odm_core::{Category, Status, View, ext_of};
 
 use crate::{
     format::percent,
-    native, platform,
-    shell::{Command, Sender},
+    look, platform,
+    shell::{Command, Shell},
     theme::Theme,
+    thumbs::{HasThumbs, Thumbs},
+    ui::{HasMenu, Line, Menu},
+    view::ListView,
 };
 
 pub fn is_active(s: Status) -> bool {
@@ -132,17 +140,18 @@ struct Toast {
     text: SharedString,
 }
 
-/// A menu that is open at some place of the window.
-enum Menu {
-    Downloads(Point<Pixels>),
-    Sort(Point<Pixels>),
+/// Selecting by drawing a frame with the mouse, as in File Explorer.
+struct Band {
+    /// where it began, on the whole list and not only the part that is shown
+    from: Point<Pixels>,
+    to: Point<Pixels>,
+    /// selected before, and kept because Ctrl is held
+    before: HashSet<String>,
 }
 
 pub struct MainWindow {
-    core: Arc<App>,
+    core: Arc<Shell>,
     theme: Theme,
-    /// Windows draws its tinted Mica behind the window
-    mica: bool,
     items: HashMap<String, View>,
     shown: Vec<String>,
     counts: HashMap<String, usize>,
@@ -158,14 +167,20 @@ pub struct MainWindow {
     list_scroll: UniformListScrollHandle,
     nav_scroll: ScrollHandle,
     dialog: Option<Dialog>,
-    menu: Option<Menu>,
+    menu: Option<Menu<Self>>,
+    band: Option<Band>,
+    cards: bool,
+    thumbs: Thumbs,
+    asked_engine: bool,
+    /// the new version whose blue strip was closed
+    not_now: String,
     toasts: Vec<Toast>,
     next_id: usize,
     _watching: Vec<Subscription>,
 }
 
 impl MainWindow {
-    pub fn new(core: Arc<App>, tell: Sender, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(core: Arc<Shell>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search downloads"));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -178,29 +193,29 @@ impl MainWindow {
             }),
             cx.observe_window_activation(window, |this, window, cx| {
                 this.look(window, cx);
-                this.check_mica(window, cx);
+                look::check_mica(this.theme.dark, window, cx);
             }),
             cx.observe_window_appearance(window, |this, window, cx| this.look(window, cx)),
         ];
-        let settings = core.settings.clone();
+        let shell = core.clone();
+        let view = ListView::load();
         window.on_window_should_close(cx, move |_, _| {
             // ODM stays in the tray, or ends after pausing everything
-            if !settings.get().minimize_to_tray {
-                let _ = tell.try_send(Command::Quit);
+            if !shell.settings.get().minimize_to_tray {
+                shell.tell(Command::Quit);
             }
             true
         });
         let mut this = Self {
             core,
             theme: Theme::new(false, ""),
-            mica: platform::is_win11(),
             items: HashMap::new(),
             shown: vec![],
             counts: HashMap::new(),
             categories: vec![],
             group: "all".into(),
-            sort: Sort::Created,
-            ascending: false,
+            sort: view.sort,
+            ascending: view.ascending,
             selected: HashSet::new(),
             anchor: None,
             speed: 0.0,
@@ -210,48 +225,23 @@ impl MainWindow {
             nav_scroll: ScrollHandle::new(),
             dialog: None,
             menu: None,
+            band: None,
+            cards: view.cards,
+            thumbs: Thumbs::new(),
+            asked_engine: view.asked_engine,
+            not_now: String::new(),
             toasts: vec![],
             next_id: 0,
             _watching: watching,
         };
         this.look(window, cx);
         this.reload(cx);
+        this.offer_engine(window, cx);
         this
     }
 
-    /// Once Windows has drawn the window in front of the others, it shows whether there is Mica.
-    fn check_mica(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.mica {
-            return;
-        }
-        cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(400))
-                .await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                if !this.mica || !window.is_window_active() {
-                    return;
-                }
-                if !native::has_mica(window, this.theme.dark) {
-                    this.mica = false;
-                    window.set_background_appearance(WindowBackgroundAppearance::Opaque);
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
-    /// Takes over the theme and accent colour of ODM's options and Windows.
-    fn look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dark = match self.core.settings.get().theme.as_str() {
-            "dark" => true,
-            "light" => false,
-            _ => platform::system_is_dark(),
-        };
-        self.theme = Theme::new(dark, &platform::accent());
-        native::set_dark(window, dark);
-        draw::theme_of_inputs(&self.theme, cx);
+    pub fn look(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.theme = look::apply(&self.core.settings, window, cx);
         cx.notify();
     }
 
@@ -324,7 +314,25 @@ impl MainWindow {
             sort == Sort::Name
         };
         self.sort = sort;
+        self.remember();
         self.arrange(cx);
+    }
+
+    fn show_cards(&mut self, cards: bool, cx: &mut Context<Self>) {
+        self.cards = cards;
+        self.list_scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.remember();
+        cx.notify();
+    }
+
+    fn remember(&self) {
+        let view = ListView {
+            cards: self.cards,
+            sort: self.sort,
+            ascending: self.ascending,
+            asked_engine: self.asked_engine,
+        };
+        view.save();
     }
 
     fn selection(&self) -> impl Iterator<Item = &View> {
@@ -360,21 +368,113 @@ impl MainWindow {
         }
     }
 
-    fn move_selection(&mut self, down: bool, cx: &mut Context<Self>) {
+    /// `by`: how many downloads further. `n` stand next to each other.
+    fn move_selection(&mut self, by: isize, n: usize, cx: &mut Context<Self>) {
         let now = self
             .anchor
             .as_ref()
             .and_then(|a| self.shown.iter().position(|x| x == a));
         let next = match now {
-            Some(i) if down => (i + 1).min(self.shown.len().saturating_sub(1)),
-            Some(i) => i.saturating_sub(1),
+            Some(i) => i
+                .saturating_add_signed(by)
+                .min(self.shown.len().saturating_sub(1)),
             None => 0,
         };
         if let Some(id) = self.shown.get(next).cloned() {
             self.select(&id, Modifiers::default());
             self.list_scroll
-                .scroll_to_item(next, ScrollStrategy::Nearest);
+                .scroll_to_item(next / n, ScrollStrategy::Nearest);
             cx.notify();
+        }
+    }
+
+    // ---------- the frame drawn with the mouse ----------
+    /// How far the list is moved. Not positive.
+    fn scrolled(&self) -> Point<Pixels> {
+        self.list_scroll.0.borrow().base_handle.offset()
+    }
+
+    fn start_band(&mut self, e: &gpui_kit::MouseDownEvent, cx: &mut Context<Self>) {
+        if !e.modifiers.control {
+            self.selected.clear();
+        }
+        self.band = Some(Band {
+            from: e.position - self.scrolled(),
+            to: e.position,
+            before: self.selected.clone(),
+        });
+        // the list moves on while the mouse waits above or below it
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(30))
+                    .await;
+                let go_on = this.update(cx, |this, cx| {
+                    let Some(band) = &this.band else { return false };
+                    let handle = this.list_scroll.0.borrow().base_handle.clone();
+                    let (list, at) = (handle.bounds(), handle.offset());
+                    let by = if band.to.y > list.bottom() - px(16.) {
+                        px(-14.)
+                    } else if band.to.y < list.top() + px(16.) {
+                        px(14.)
+                    } else {
+                        return true;
+                    };
+                    let y = (at.y + by).clamp(-handle.max_offset().y.max(px(0.)), px(0.));
+                    if y != at.y {
+                        handle.set_offset(point(at.x, y));
+                        this.select_in_band(cx);
+                    }
+                    true
+                });
+                if !go_on.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn move_band(&mut self, to: Point<Pixels>, cx: &mut Context<Self>) {
+        if let Some(b) = &mut self.band {
+            b.to = to;
+            self.select_in_band(cx);
+        }
+    }
+
+    fn select_in_band(&mut self, cx: &mut Context<Self>) {
+        let Some(b) = &self.band else { return };
+        let list = self.list_scroll.0.borrow().base_handle.bounds();
+        let to = b.to - self.scrolled();
+        let flat = |p: Point<Pixels>| {
+            let p = p - list.origin;
+            (f32::from(p.x), f32::from(p.y) - 6.)
+        };
+        let ((x1, y1), (x2, y2)) = (flat(b.from), flat(to));
+        // a click that moved a little is still a click
+        if (x1 - x2).abs() < 4. && (y1 - y2).abs() < 4. {
+            return;
+        }
+        let ((x1, x2), (y1, y2)) = ((x1.min(x2), x1.max(x2)), (y1.min(y2), y1.max(y2)));
+        let (n, wide, high, gap) = self.grid(f32::from(list.size.width));
+        let mut selected = b.before.clone();
+        for (i, id) in self.shown.iter().enumerate() {
+            let (left, top) = ((i % n) as f32 * (wide + gap), (i / n) as f32 * high);
+            if left < x2 && left + wide > x1 && top < y2 && top + high - gap > y1 {
+                selected.insert(id.clone());
+            }
+        }
+        self.selected = selected;
+        cx.notify();
+    }
+
+    /// How many stand next to each other, the width of one, the height of a line, and the room between.
+    fn grid(&self, room: f32) -> (usize, f32, f32, f32) {
+        if self.cards {
+            draw::card_grid(room)
+        } else {
+            (1, room, draw::ROW, 4.)
         }
     }
 
@@ -399,6 +499,13 @@ impl MainWindow {
         }
     }
 
+    fn open_folder(&mut self, dir: &Path, cx: &mut Context<Self>) {
+        match std::fs::create_dir_all(dir) {
+            Ok(()) => cx.open_with_system(dir),
+            Err(e) => self.toast(Tone::Bad, e.to_string(), cx),
+        }
+    }
+
     fn show_in_folder(&mut self, path: &Path, cx: &mut Context<Self>) {
         if path.exists() {
             cx.reveal_path(path);
@@ -416,8 +523,11 @@ impl MainWindow {
         };
         if v.status == Status::Completed {
             self.open_file(&v.save_path, cx);
-        } else if !is_active(v.status) {
-            self.core.manager.start(id);
+        } else {
+            if !is_active(v.status) {
+                self.core.manager.start(id);
+            }
+            self.core.tell(Command::ShowProgress(id.into()));
         }
     }
 
@@ -441,12 +551,115 @@ impl MainWindow {
         cx.notify();
     }
 
-    fn not_yet(&mut self, what: &str, cx: &mut Context<Self>) {
-        self.toast(
-            Tone::Info,
-            format!("{what} is not in this early build yet"),
-            cx,
-        );
+    /// Everything that can be done with the selected downloads.
+    fn commands(&self) -> Vec<Line<Self>> {
+        let one = self.one_selected();
+        let is = |f: fn(&View) -> bool| self.selection().any(f);
+        let mut lines = vec![];
+        if let Some(v) = one {
+            let path = v.save_path.clone();
+            if v.status == Status::Completed {
+                let file = path.clone();
+                lines.push(Line::new("open", "Open", move |w: &mut Self, _, cx| {
+                    w.open_file(&file, cx)
+                }));
+            }
+            lines.push(Line::new(
+                "folder_open",
+                "Show in folder",
+                move |w: &mut Self, _, cx| w.show_in_folder(&path, cx),
+            ));
+        }
+        if is(|v| !is_active(v.status) && v.status != Status::Completed) {
+            lines.push(Line::new("play", "Resume", |w: &mut Self, _, _| {
+                w.resume(&w.ids())
+            }));
+        }
+        if is(|v| is_active(v.status) || v.status == Status::Queued) {
+            lines.push(Line::new("pause", "Pause", |w: &mut Self, _, _| {
+                w.pause(&w.ids())
+            }));
+        }
+        if let Some(v) = one.filter(|v| v.status != Status::Completed) {
+            let id = v.id.clone();
+            lines.push(Line::new(
+                "window_new",
+                "Progress window",
+                move |w: &mut Self, _, _| w.core.tell(Command::ShowProgress(id.clone())),
+            ));
+        }
+        if !lines.is_empty() {
+            lines.push(Line::Rule);
+        }
+        if let Some(v) = one {
+            let (url, page, id) = (v.url.clone(), v.page_url.clone(), v.id.clone());
+            let web = page.starts_with("http") && page != url;
+            lines.push(Line::new(
+                "link",
+                "Copy download link",
+                move |w: &mut Self, _, cx| w.copy(&url, cx),
+            ));
+            if web {
+                lines.push(Line::new("globe", "Open web page", move |_, _, cx| {
+                    cx.open_url(&page)
+                }));
+            }
+            let again = id.clone();
+            lines.push(Line::new(
+                "rename",
+                "Rename…",
+                move |w: &mut Self, window, cx| w.ask_name(&id, window, cx),
+            ));
+            if matches!(v.status, Status::Completed | Status::Error) {
+                lines.push(Line::new(
+                    "arrow_clockwise",
+                    "Download again",
+                    move |w: &mut Self, _, _| w.core.manager.redownload(&again),
+                ));
+            }
+        }
+        lines.push(if is(|v| !v.in_queue) {
+            Line::new(
+                "text_bullet_list_square",
+                "Add to queue",
+                |w: &mut Self, _, _| w.core.manager.set_queued(&w.ids(), true),
+            )
+        } else {
+            Line::new("dismiss", "Remove from queue", |w: &mut Self, _, _| {
+                w.core.manager.set_queued(&w.ids(), false)
+            })
+        });
+        lines.push(Line::Rule);
+        lines.push(Line::new("delete", "Delete…", |w: &mut Self, _, _| {
+            w.ask_delete(w.ids())
+        }));
+        lines
+    }
+
+    /// The options, the media engine, the updates or the browser link changed.
+    pub fn state_changed(&mut self, cx: &mut Context<Self>) {
+        self.categories = self.core.settings.get().categories.clone();
+        self.arrange(cx);
+    }
+
+    fn save(&mut self, patch: serde_json::Value, cx: &mut Context<Self>) {
+        if let Err(e) = self.core.save(patch) {
+            self.toast(Tone::Bad, e, cx);
+        }
+        cx.notify();
+    }
+
+    fn install_update(&mut self, cx: &mut Context<Self>) {
+        let core = self.core.clone();
+        let work = tokio::spawn(async move { core.install_update().await });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Err(e)) = work.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.toast(Tone::Bad, format!("Update failed: {e}"), cx)
+                });
+            }
+        })
+        .detach();
     }
 
     fn toast(&mut self, tone: Tone, text: impl Into<SharedString>, cx: &mut Context<Self>) {
@@ -491,7 +704,27 @@ impl MainWindow {
         if !self.focus.is_focused(window) {
             return;
         }
+        let n = if self.cards {
+            let room = window.viewport_size().width - px(draw::BESIDE_LIST);
+            self.grid(f32::from(room)).0
+        } else {
+            1
+        };
         match key {
+            "v" if keys.control => self.ask_url(window, cx),
+            "space" => {
+                let ids = self.ids();
+                if self.selection().any(|v| is_active(v.status)) {
+                    self.pause(&ids);
+                } else {
+                    let open: Vec<_> = self
+                        .selection()
+                        .filter(|v| v.status != Status::Completed)
+                        .map(|v| v.id.clone())
+                        .collect();
+                    self.resume(&open);
+                }
+            }
             "a" if keys.control => self.selected = self.shown.iter().cloned().collect(),
             "n" if keys.control => self.ask_url(window, cx),
             "delete" => self.ask_delete(self.ids()),
@@ -500,12 +733,32 @@ impl MainWindow {
                     self.activate(&id, cx);
                 }
             }
-            "down" => self.move_selection(true, cx),
-            "up" => self.move_selection(false, cx),
+            "down" => self.move_selection(n as isize, n, cx),
+            "up" => self.move_selection(-(n as isize), n, cx),
+            "right" if self.cards => self.move_selection(1, n, cx),
+            "left" if self.cards => self.move_selection(-1, n, cx),
             _ => return,
         }
         cx.stop_propagation();
         cx.notify();
+    }
+}
+
+impl HasThumbs for MainWindow {
+    fn thumbs(&mut self) -> &mut Thumbs {
+        &mut self.thumbs
+    }
+}
+
+impl HasMenu for MainWindow {
+    fn theme(&self) -> Theme {
+        self.theme
+    }
+    fn menu(&self) -> Option<&Menu<Self>> {
+        self.menu.as_ref()
+    }
+    fn set_menu(&mut self, menu: Option<Menu<Self>>) {
+        self.menu = menu;
     }
 }
 

@@ -1,29 +1,29 @@
 //! What the main window looks like.
-use std::{
-    ops::Range,
-    sync::{Arc, LazyLock},
-    time::Duration,
-};
+use std::ops::Range;
 
 use gpui_kit::{
-    Animation, AnimationExt, AnyElement, AnyView, App, Context, Div, FontWeight, Hsla, Image,
-    ImageFormat, MouseButton, MouseDownEvent, Render, SharedString, Stateful, Svg, Window,
-    WindowControlArea, anchored,
-    component::{ActiveTheme, input::Input, scroll::ScrollableElement},
-    deferred, div, hsla, img,
+    AnyElement, Context, Div, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ObjectFit, Pixels, Render, SharedString, Window, WindowControlArea,
+    component::{input::Input, scroll::ScrollableElement},
+    div, hsla, img,
     prelude::*,
-    px, relative, svg, uniform_list,
+    px, uniform_list,
 };
 use odm_core::{Status, View, ext_of};
 
-use super::{GROUPS, MainWindow, Menu, SORTS, Sort, Tone, belongs, is_active};
+use super::{Band, GROUPS, MainWindow, SORTS, Sort, Tone, belongs, is_active, options::Tab};
 use crate::{
-    channel::{NAME, SUPPORT_URL},
+    channel::NAME,
     format::{bytes, date, eta, name, percent, speed},
+    look,
     theme::{Theme, mix, parse},
+    ui::{
+        FONT, LOGO, Menu, Place, bar, busy_bar, button, caption, chip, choices, column, icon,
+        icon_button, open_menu, row, segments, select, tile, tip,
+    },
 };
 
-const ROW: f32 = 60.;
+pub const ROW: f32 = 60.;
 /// size, status, speed, time left, date added
 const COLUMNS: [f32; 5] = [86., 184., 92., 100., 142.];
 
@@ -40,167 +40,29 @@ fn columns(window: &Window) -> usize {
         .count()
 }
 
-static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    let png = include_bytes!("../../../assets/icon-small.png");
-    Arc::new(Image::from_bytes(ImageFormat::Png, png.to_vec()))
-});
+/// The least width of a card, and the room between two.
+const CARD: f32 = 196.;
+const GAP: f32 = 12.;
+/// name, size or progress, and the room around them
+const CARD_TEXT: f32 = 72.;
 
-pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
-    svg()
-        .path(format!("odm/{name}"))
-        .size(px(size))
-        .flex_none()
-        .text_color(color)
-}
+/// The side bar, and the room at both sides of the list.
+pub const BESIDE_LIST: f32 = 252. + 1. + 32.;
 
-pub fn row() -> Div {
-    div().flex().items_center()
-}
-
-fn column() -> Div {
-    div().flex().flex_col()
-}
-
-/// The text fields come from a library with colours of its own.
-pub fn theme_of_inputs(t: &Theme, cx: &mut App) {
-    use gpui_kit::component::{Theme as Library, ThemeMode};
-    if cx.theme().is_dark() != t.dark {
-        Library::change(
-            if t.dark {
-                ThemeMode::Dark
-            } else {
-                ThemeMode::Light
-            },
-            None,
-            cx,
-        );
-    }
-    let t = *t;
-    Library::update(cx, move |theme| {
-        // the library also fills the whole window with this one, which would hide Mica
-        theme.colors.background = gpui_kit::transparent_black();
-        theme.colors.foreground = t.text;
-        theme.colors.muted_foreground = t.text_2;
-        theme.colors.caret = t.text;
-        theme.colors.selection = t.accent.opacity(0.35);
-        theme.colors.scrollbar_thumb = t.text_3.opacity(0.5 * t.text_3.a);
-        theme.colors.scrollbar_thumb_hover = t.text_3;
-        theme.font_size = px(14.);
-    });
-}
-
-struct Tip(SharedString, Theme);
-
-impl Render for Tip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.1;
-        div()
-            .max_w(px(480.))
-            .px_2()
-            .py(px(5.))
-            .rounded(px(4.))
-            .bg(t.flyout)
-            .border_1()
-            .border_color(t.stroke_strong)
-            .shadow_md()
-            .text_size(px(12.))
-            .line_height(px(16.))
-            .text_color(t.text)
-            .child(self.0.clone())
-    }
-}
-
-pub fn tip(text: impl Into<SharedString>, t: Theme) -> impl Fn(&mut Window, &mut App) -> AnyView {
-    let text = text.into();
-    move |_, cx| cx.new(|_| Tip(text.clone(), t)).into()
-}
-
-/// The coloured square of a category, with its icon or the file type's letters.
-pub fn tile(category: Option<&odm_core::Category>, side: f32) -> Div {
-    let color = parse(category.map_or("", |c| c.color.as_str()));
-    let name = category.map_or("document", |c| c.icon.as_str());
-    let badge = category
-        .and_then(|c| c.badge.clone())
-        .filter(|b| !b.is_empty());
-    row()
-        .relative()
-        .flex_none()
-        .justify_center()
-        .size(px(side))
-        .rounded(px(side * 0.22))
-        .bg(color.opacity(0.14))
-        .map(|d| match badge {
-            Some(b) => d
-                .text_color(color)
-                .font_weight(FontWeight::BOLD)
-                .text_size(px(if b.len() > 3 { 9. } else { 11. }))
-                .child(b),
-            None => d.child(icon(name, side * 0.56, color)),
-        })
-}
-
-fn bar(t: &Theme, fraction: f64, color: Hsla) -> Div {
-    div()
-        .relative()
-        .h(px(3.))
-        .w_full()
-        .rounded(px(3.))
-        .bg(t.track)
-        .overflow_hidden()
-        .child(
-            div()
-                .h_full()
-                .rounded(px(3.))
-                .bg(color)
-                .w(relative(fraction as f32)),
-        )
-}
-
-/// Busy, but nobody knows how long it takes.
-fn busy_bar(t: &Theme, id: &str) -> impl IntoElement {
-    let light = div()
-        .absolute()
-        .top_0()
-        .h_full()
-        .w(relative(0.3))
-        .rounded(px(3.))
-        .bg(t.accent);
-    bar(t, 0.0, t.accent).child(light.with_animation(
-        SharedString::from(format!("busy-{id}")),
-        Animation::new(Duration::from_millis(1400)).repeat(),
-        |d, at| d.left(relative(at * 1.3 - 0.3)),
-    ))
-}
-
-pub fn button(id: impl Into<SharedString>, t: &Theme, accent: bool) -> Stateful<Div> {
-    let id: SharedString = id.into();
-    let (bg, hover) = if accent {
-        (t.accent, mix(t.accent, t.bg, 0.1))
-    } else {
-        (t.control, t.control_hover)
-    };
-    row()
-        .id(id)
-        .flex_none()
-        .justify_center()
-        .gap_2()
-        .h(px(32.))
-        .px_3()
-        .rounded(px(4.))
-        .border_1()
-        .border_color(if accent {
-            hsla(0., 0., 0., 0.12)
-        } else {
-            t.control_stroke
-        })
-        .bg(bg)
-        .text_color(if accent { t.on_accent } else { t.text })
-        .hover(move |s| s.bg(hover))
-        .active(|s| s.opacity(0.8))
+/// How many cards stand next to each other, how wide they are, how high with their gap, and the gap.
+pub fn card_grid(room: f32) -> (usize, f32, f32, f32) {
+    let n = ((room + GAP) / (CARD + GAP)).floor().max(1.);
+    let wide = ((room + GAP) / n - GAP).floor();
+    (
+        n as usize,
+        wide,
+        (wide * 0.625 + CARD_TEXT + GAP).round(),
+        GAP,
+    )
 }
 
 impl MainWindow {
-    fn category(&self, id: &str) -> Option<&odm_core::Category> {
+    pub(super) fn category(&self, id: &str) -> Option<&odm_core::Category> {
         let find = |id: &str| self.categories.iter().find(|c| c.id == id);
         find(id).or_else(|| find("other"))
     }
@@ -243,38 +105,6 @@ impl MainWindow {
                         t.control_bottom
                     }),
             );
-        let caption = |name: &'static str, area, mark: &'static str| {
-            let close = name == "close";
-            row()
-                .id(name)
-                .group(name)
-                .justify_center()
-                .w(px(46.))
-                .h_full()
-                .window_control_area(area)
-                .occlude()
-                .hover(move |s| s.bg(if close { parse("c42b1c") } else { t.hover }))
-                .active(move |s| {
-                    s.bg(if close {
-                        parse("c42b1c").opacity(0.9)
-                    } else {
-                        t.press
-                    })
-                })
-                .child(
-                    svg()
-                        .path(format!("caption/{mark}"))
-                        .size(px(10.))
-                        .text_color(if window.is_window_active() {
-                            t.text
-                        } else {
-                            t.text_3
-                        })
-                        .when(close, |s| {
-                            s.group_hover(name, |s| s.text_color(hsla(0., 0., 1., 1.)))
-                        }),
-                )
-        };
         let max = if window.is_maximized() {
             "restore"
         } else {
@@ -302,9 +132,15 @@ impl MainWindow {
                     .flex_1()
                     .h_full()
                     .justify_end()
-                    .child(caption("min", WindowControlArea::Min, "min"))
-                    .child(caption("max", WindowControlArea::Max, max))
-                    .child(caption("close", WindowControlArea::Close, "close")),
+                    .child(caption("min", WindowControlArea::Min, "min", &t, window))
+                    .child(caption("max", WindowControlArea::Max, max, &t, window))
+                    .child(caption(
+                        "close",
+                        WindowControlArea::Close,
+                        "close",
+                        &t,
+                        window,
+                    )),
             )
     }
 
@@ -406,12 +242,15 @@ impl MainWindow {
                     w.start_queue(cx)
                 })
             })
-            .child(command("calendar_clock", "Scheduler", true, |w, _, cx| {
-                w.not_yet("The scheduler", cx)
-            }))
+            .child(command(
+                "calendar_clock",
+                "Scheduler",
+                true,
+                |w, window, cx| w.ask_schedule(window, cx),
+            ))
             .child(line())
-            .child(command("settings", "Options", true, |w, _, cx| {
-                w.not_yet("The options window", cx)
+            .child(command("settings", "Options", true, |w, window, cx| {
+                w.options(Tab::General, window, cx)
             }))
             .child(
                 row()
@@ -430,7 +269,7 @@ impl MainWindow {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(icon("heart_f", 18., t.accent))
                     .child("Support")
-                    .on_click(|_, _, cx| cx.open_url(SUPPORT_URL)),
+                    .on_click(cx.listener(|this, _, _, cx| this.thank(cx))),
             )
     }
 
@@ -513,7 +352,22 @@ impl MainWindow {
                     .track_scroll(&self.nav_scroll)
                     .overflow_y_scroll()
                     .child(line("all", "All downloads", "arrow_download", t.accent))
-                    .child(title("Categories"))
+                    .child(
+                        row()
+                            .flex_none()
+                            .justify_between()
+                            .child(title("Categories"))
+                            .child(
+                                icon_button("edit-categories", "edit", &t)
+                                    .size(px(24.))
+                                    .mt_2()
+                                    .mr_2()
+                                    .tooltip(tip("Edit categories", t))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.edit_categories(window, cx)
+                                    })),
+                            ),
+                    )
                     .children(
                         shown
                             .chain(other)
@@ -586,16 +440,38 @@ impl MainWindow {
                             }),
                     ),
             )
+            .when(self.categories.iter().any(|c| c.id == self.group), |d| {
+                d.child(
+                    button("open-category", &t, false)
+                        .w(px(32.))
+                        .px_0()
+                        .child(icon("folder_open", 16., t.text_2))
+                        .tooltip(tip("Open folder", t))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let dir = this.core.settings.get().category_dir(&this.group);
+                            this.open_folder(&dir, cx);
+                        })),
+                )
+            })
             .child(
-                button("sort", &t, false)
-                    .w(px(180.))
-                    .justify_between()
-                    .child(format!("Sort: {sort}"))
-                    .child(icon("chevron_down", 12., t.text_2))
-                    .on_click(cx.listener(|this, e: &gpui_kit::ClickEvent, _, cx| {
-                        this.menu = Some(Menu::Sort(e.position()));
-                        cx.notify();
-                    })),
+                select(
+                    self,
+                    "sort",
+                    format!("Sort: {sort}"),
+                    |this| {
+                        choices(
+                            SORTS.map(|(s, l)| (s, l.into())),
+                            &this.sort,
+                            |w: &mut Self, s, _, cx| {
+                                if w.sort != s {
+                                    w.sort_by(s, cx);
+                                }
+                            },
+                        )
+                    },
+                    cx,
+                )
+                .w(px(180.)),
             )
             .child(
                 button("direction", &t, false)
@@ -612,6 +488,120 @@ impl MainWindow {
                     ))
                     .on_click(cx.listener(|this, _, _, cx| this.sort_by(this.sort, cx))),
             )
+            .child(self.layout_switch(cx))
+    }
+
+    /// The blue strip above the list when a new version is out.
+    fn new_version(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let u = self.core.updater.state();
+        let latest = u.latest?;
+        let busy = matches!(u.status, "downloading" | "installing");
+        if !busy && (u.status != "available" || self.not_now == latest.version) {
+            return None;
+        }
+        let white = hsla(0., 0., 1., 1.);
+        let glass = hsla(0., 0., 1., 0.2);
+        let head = match u.status {
+            "installing" => "Installing update…",
+            "downloading" => "Downloading update…",
+            _ => "New update available",
+        };
+        let version = latest.version.clone();
+        let strip = row()
+            .flex_none()
+            .mx_4()
+            .mt_3()
+            .h(px(40.))
+            .pl(px(14.))
+            .pr_2()
+            .gap(px(10.))
+            .rounded(px(8.))
+            .bg(parse("0067c0"))
+            .text_color(white)
+            .text_size(px(13.))
+            .child(icon(
+                if busy { "arrow_download" } else { "arrow_sync" },
+                16.,
+                white,
+            ))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(head))
+            .child(
+                div()
+                    .px_2()
+                    .rounded_full()
+                    .bg(glass)
+                    .text_size(px(12.))
+                    .child(format!("v{}", latest.version)),
+            )
+            .child(div().flex_1());
+        let small = |id: &'static str| {
+            row()
+                .id(id)
+                .h(px(28.))
+                .px_3()
+                .rounded(px(5.))
+                .hover(|s| s.bg(hsla(0., 0., 1., 0.15)))
+        };
+        Some(if busy {
+            strip.child(format!("{:.0}%", u.progress * 100.))
+        } else {
+            strip
+                .child(small("whats-new").child("What’s new").on_click(
+                    cx.listener(|this, _, window, cx| this.options(Tab::Updates, window, cx)),
+                ))
+                .child(
+                    small("update-now")
+                        .bg(white)
+                        .hover(|s| s.bg(hsla(0., 0., 1., 0.9)))
+                        .text_color(parse("0067c0"))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Update now")
+                        .on_click(cx.listener(|this, _, _, cx| this.install_update(cx))),
+                )
+                .child(
+                    small("not-now")
+                        .px_2()
+                        .child(icon("dismiss", 14., white))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.not_now.clone_from(&version);
+                            cx.notify();
+                        })),
+                )
+        })
+    }
+
+    fn layout_switch(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = self.theme;
+        let side = |cards: bool, mark: &'static str, label: &'static str| {
+            let on = self.cards == cards;
+            row()
+                .id(label)
+                .justify_center()
+                .w(px(34.))
+                .h(px(26.))
+                .rounded(px(4.))
+                .when(on, |d| {
+                    d.bg(if t.dark {
+                        hsla(0., 0., 1., 0.08)
+                    } else {
+                        t.card_solid
+                    })
+                    .shadow_xs()
+                })
+                .child(icon(mark, 16., if on { t.accent } else { t.text_2 }))
+                .tooltip(tip(label, t))
+                .on_click(cx.listener(move |this, _, _, cx| this.show_cards(cards, cx)))
+        };
+        row()
+            .flex_none()
+            .h(px(32.))
+            .p(px(2.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(t.control_stroke)
+            .bg(t.control)
+            .child(side(false, "text_bullet_list_square", "List view"))
+            .child(side(true, "board", "Card view"))
     }
 
     fn list_head(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -737,27 +727,37 @@ impl MainWindow {
         .into_any_element()
     }
 
-    /// The buttons that appear on the line under the mouse.
-    fn row_buttons(&self, v: &View, cx: &mut Context<Self>) -> impl IntoElement {
+    /// What can be done with the download under the mouse, in the list and on a card.
+    fn quick_buttons(
+        &self,
+        v: &View,
+        on_picture: bool,
+        cx: &mut Context<Self>,
+    ) -> [impl IntoElement + use<>; 3] {
         let t = self.theme;
         type Act = fn(&mut MainWindow, &View, &mut Context<MainWindow>);
         let ib = |mark: &'static str, label: &'static str, act: Act| {
             let v = v.clone();
+            let white = hsla(0., 0., 1., 1.);
+            let color = match mark {
+                _ if on_picture => white,
+                "delete" => t.critical,
+                _ => t.text_2,
+            };
             row()
                 .id(label)
                 .justify_center()
                 .size(px(30.))
                 .rounded(px(4.))
-                .hover(|s| s.bg(t.hover))
-                .child(icon(
-                    mark,
-                    16.,
-                    if mark == "delete" {
-                        t.critical
+                .map(|d| {
+                    if on_picture {
+                        d.bg(hsla(0., 0., 0.08, 0.6))
+                            .hover(|s| s.bg(hsla(0., 0., 0.08, 0.85)))
                     } else {
-                        t.text_2
-                    },
-                ))
+                        d.hover(|s| s.bg(t.hover))
+                    }
+                })
+                .child(icon(mark, 16., color))
                 .tooltip(tip(label, t))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -765,32 +765,186 @@ impl MainWindow {
                     act(this, &v, cx);
                 }))
         };
-        row()
-            .absolute()
-            .right_2()
-            .top(px(9.))
-            .gap(px(2.))
-            .p(px(3.))
-            .rounded(px(6.))
-            .bg(t.card_solid)
-            .border_1()
-            .border_color(t.stroke)
-            .invisible()
-            .group_hover("row", |s| s.visible())
-            .child(match v.status {
+        [
+            match v.status {
                 Status::Completed => ib("open", "Open", |w, v, cx| w.open_file(&v.save_path, cx)),
                 s if is_active(s) => ib("pause", "Pause", |w, v, _| w.core.manager.pause(&v.id)),
                 _ => ib("play", "Resume", |w, v, _| w.core.manager.start(&v.id)),
-            })
-            .child(ib("folder_open", "Show in folder", |w, v, cx| {
+            },
+            ib("folder_open", "Show in folder", |w, v, cx| {
                 w.show_in_folder(&v.save_path, cx)
-            }))
-            .child(ib("delete", "Delete", |w, v, cx| {
+            }),
+            ib("delete", "Delete", |w, v, cx| {
                 w.ask_delete(vec![v.id.clone()]);
                 cx.notify();
-            }))
+            }),
+        ]
     }
 
+    /// Selecting with the mouse is the same in the list and on the cards.
+    fn pressable(
+        &self,
+        id: &str,
+        d: gpui_kit::Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Stateful<Div> {
+        let press = |button| {
+            let id = id.to_string();
+            cx.listener(move |this: &mut Self, e: &MouseDownEvent, window, cx| {
+                window.focus(&this.focus, cx);
+                cx.stop_propagation();
+                if button == MouseButton::Left {
+                    this.menu = None;
+                    this.select(&id, e.modifiers);
+                    if e.click_count == 2 {
+                        this.activate(&id, cx);
+                    }
+                } else {
+                    if !this.selected.contains(&id) {
+                        this.select(&id, e.modifiers);
+                    }
+                    this.menu = Some(Menu {
+                        place: Place::At(e.position),
+                        lines: this.commands(),
+                    });
+                }
+                cx.notify();
+            })
+        };
+        d.on_mouse_down(MouseButton::Left, press(MouseButton::Left))
+            .on_mouse_down(MouseButton::Right, press(MouseButton::Right))
+    }
+
+    // ---------- cards ----------
+    fn card_rows(
+        &mut self,
+        range: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let (n, wide, high, _) = card_grid(f32::from(window.viewport_size().width) - BESIDE_LIST);
+        range
+            .map(|line| {
+                let ids: Vec<_> = self.shown.iter().skip(line * n).take(n).cloned().collect();
+                let views: Vec<_> = ids
+                    .iter()
+                    .filter_map(|id| self.items.get(id).cloned())
+                    .collect();
+                let cards: Vec<_> = views.iter().map(|v| self.card(v, wide, cx)).collect();
+                row()
+                    .items_start()
+                    .gap(px(GAP))
+                    .h(px(high))
+                    .children(cards)
+                    .into_any_element()
+            })
+            .collect()
+    }
+
+    fn card(&mut self, v: &View, wide: f32, cx: &mut Context<Self>) -> AnyElement {
+        let t = self.theme;
+        let on = self.selected.contains(&v.id);
+        let picture = self.thumbs.get(v, cx);
+        let category = self.category(&v.category);
+        let color = parse(category.map_or("", |c| c.color.as_str()));
+        let ext = ext_of(&v.file_name).to_uppercase();
+        let video = v.category == "video" && picture.is_some();
+        let white = hsla(0., 0., 1., 1.);
+        let thumb = row()
+            .relative()
+            .flex_none()
+            .justify_center()
+            .w_full()
+            .h(px(wide * 0.625))
+            .rounded_t(px(7.))
+            .overflow_hidden()
+            .bg(color.opacity(0.12))
+            .map(|d| match picture {
+                Some(p) => d.child(img(p).size_full().object_fit(ObjectFit::Cover)),
+                None => d.child(tile(category, 76.).bg(gpui_kit::transparent_black())),
+            })
+            .when(video, |d| {
+                d.child(
+                    row()
+                        .absolute()
+                        .left(px(wide / 2. - 19.))
+                        .top(px(wide * 0.3125 - 19.))
+                        .size(px(38.))
+                        .justify_center()
+                        .rounded_full()
+                        .bg(hsla(0., 0., 0., 0.45))
+                        .child(icon("play_f", 18., white)),
+                )
+            })
+            .when(!ext.is_empty(), |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left_2()
+                        .top_2()
+                        .px(px(6.))
+                        .rounded(px(4.))
+                        .bg(hsla(0., 0., 0., 0.45))
+                        .text_color(white)
+                        .text_size(px(10.))
+                        .line_height(px(16.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(ext),
+                )
+            })
+            .child(
+                row()
+                    .absolute()
+                    .right(px(6.))
+                    .top(px(6.))
+                    .gap_1()
+                    .when(!on, |d| d.invisible().group_hover("card", |s| s.visible()))
+                    .children(self.quick_buttons(v, true, cx)),
+            );
+        let below = if v.status == Status::Completed {
+            row()
+                .justify_between()
+                .gap_2()
+                .text_size(px(12.))
+                .text_color(t.text_3)
+                .child(bytes(v.size))
+                .child(div().min_w_0().truncate().child(date(v.completed_at)))
+                .into_any_element()
+        } else {
+            self.status(v)
+        };
+        let card = column()
+            .id(SharedString::from(v.id.clone()))
+            .group("card")
+            .flex_none()
+            .w(px(wide))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(if on { t.accent } else { t.stroke })
+            .bg(t.card)
+            .hover(|s| s.bg(t.card_hover))
+            .child(thumb)
+            .child(
+                column()
+                    .gap(px(3.))
+                    .h(px(CARD_TEXT - 2.))
+                    .px_3()
+                    .pt(px(9.))
+                    .text_color(t.text_2)
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.text)
+                            .child(name(&v.file_name)),
+                    )
+                    .child(below),
+            );
+        self.pressable(&v.id, card, cx).into_any_element()
+    }
+
+    // ---------- lines ----------
     fn rows(
         &mut self,
         range: Range<usize>,
@@ -902,18 +1056,7 @@ impl MainWindow {
                                 .text_size(px(12.))
                                 .line_height(px(16.))
                                 .text_color(t.text_3)
-                                .when(belongs(v, "queue"), |d| {
-                                    d.child(
-                                        div()
-                                            .flex_none()
-                                            .px(px(6.))
-                                            .rounded(px(8.))
-                                            .bg(t.accent.opacity(0.14))
-                                            .text_color(t.accent)
-                                            .text_size(px(11.))
-                                            .child("Queue"),
-                                    )
-                                })
+                                .when(belongs(v, "queue"), |d| d.child(chip("Queue", t, true)))
                                 .child(div().truncate().child(below)),
                         ),
                 ),
@@ -925,35 +1068,26 @@ impl MainWindow {
                     .take(fit)
                     .map(|(cell, w)| div().flex_none().w(px(w)).truncate().child(cell)),
             )
-            .child(self.row_buttons(v, cx));
-        let press = |button| {
-            let id = v.id.clone();
-            cx.listener(move |this: &mut Self, e: &MouseDownEvent, window, cx| {
-                window.focus(&this.focus, cx);
-                cx.stop_propagation();
-                if button == MouseButton::Left {
-                    this.menu = None;
-                    this.select(&id, e.modifiers);
-                    if e.click_count == 2 {
-                        this.activate(&id, cx);
-                    }
-                } else {
-                    if !this.selected.contains(&id) {
-                        this.select(&id, e.modifiers);
-                    }
-                    this.menu = Some(Menu::Downloads(e.position));
-                }
-                cx.notify();
-            })
-        };
+            .child(
+                row()
+                    .absolute()
+                    .right_2()
+                    .top(px(9.))
+                    .gap(px(2.))
+                    .p(px(3.))
+                    .rounded(px(6.))
+                    .bg(t.card_solid)
+                    .border_1()
+                    .border_color(t.stroke)
+                    .invisible()
+                    .group_hover("row", |s| s.visible())
+                    .children(self.quick_buttons(v, false, cx)),
+            );
         div()
             .w_full()
             .h(px(ROW))
             .py(px(2.))
-            .child(
-                card.on_mouse_down(MouseButton::Left, press(MouseButton::Left))
-                    .on_mouse_down(MouseButton::Right, press(MouseButton::Right)),
-            )
+            .child(self.pressable(&v.id, card, cx))
             .into_any_element()
     }
 
@@ -993,9 +1127,19 @@ impl MainWindow {
     }
 
     // ---------- details ----------
-    fn details(&self, v: &View, cx: &mut Context<Self>) -> impl IntoElement {
+    fn details(&mut self, v: &View, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         type Act = fn(&mut MainWindow, &View, &mut Context<MainWindow>);
+        let picture = self.thumbs.get(v, cx).map(|p| {
+            img(p)
+                .flex_none()
+                .w(px(64.))
+                .h(px(40.))
+                .rounded(px(6.))
+                .object_fit(ObjectFit::Cover)
+                .into_any_element()
+        });
+        let picture = picture.unwrap_or_else(|| self.tile_of(&v.category, 36.).into_any_element());
         let act = |mark: &'static str, label: &'static str, f: Act| {
             let v = v.clone();
             button(format!("details-{label}"), &t, false)
@@ -1014,41 +1158,6 @@ impl MainWindow {
             s if is_active(s) => act("pause", "Pause", |w, v, _| w.core.manager.pause(&v.id)),
             Status::Error => act("play", "Retry", |w, v, _| w.core.manager.start(&v.id)),
             _ => act("play", "Resume", |w, v, _| w.core.manager.start(&v.id)),
-        };
-        let done = v.status == Status::Completed;
-        let map = div()
-            .relative()
-            .h(px(18.))
-            .mt_3()
-            .mb_2()
-            .rounded(px(4.))
-            .bg(t.track)
-            .overflow_hidden();
-        let part = |from: f64, to: f64, live: bool| {
-            div()
-                .absolute()
-                .top_0()
-                .h_full()
-                .left(relative(from as f32))
-                .w(relative((to - from).max(0.0) as f32))
-                .bg(if live {
-                    t.accent
-                } else {
-                    t.accent.opacity(0.8)
-                })
-        };
-        let map = if v.segments.is_empty() || done {
-            map.child(part(
-                0.0,
-                if done { 1.0 } else { percent(v) / 100.0 },
-                false,
-            ))
-        } else {
-            map.children(
-                v.segments
-                    .iter()
-                    .map(|[start, at, _, live]| part(*start, *at, *live > 0.0)),
-            )
         };
         let ext = ext_of(&v.file_name).to_uppercase();
         let kind = self
@@ -1140,7 +1249,7 @@ impl MainWindow {
                     .flex_1()
                     .min_w_0()
                     .child(
-                        row().gap_2().child(self.tile_of(&v.category, 36.)).child(
+                        row().gap_3().child(picture).child(
                             column()
                                 .flex_1()
                                 .min_w_0()
@@ -1161,7 +1270,7 @@ impl MainWindow {
                                 ),
                         ),
                     )
-                    .child(map)
+                    .child(segments(v, &t).mt_3().mb_2())
                     .child(
                         row()
                             .flex_wrap()
@@ -1189,7 +1298,8 @@ impl MainWindow {
     }
 
     // ---------- status bar ----------
-    fn status_bar(&self) -> impl IntoElement {
+    fn status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let port = self.core.port.load(std::sync::atomic::Ordering::Relaxed);
         let t = self.theme;
         let active = self.items.values().filter(|v| is_active(v.status)).count();
         let part = |mark: &str, text: String| {
@@ -1224,172 +1334,62 @@ impl MainWindow {
             .child(
                 row()
                     .gap(px(6.))
-                    .child(div().size(px(8.)).rounded_full().bg(t.text_3))
-                    .child("Browser link: not in this early build"),
+                    .child(div().size(px(8.)).rounded_full().bg(if port > 0 {
+                        t.success
+                    } else {
+                        t.text_3
+                    }))
+                    .child(if port > 0 {
+                        format!("Browser link on port {port}")
+                    } else {
+                        "Browser link is off".into()
+                    }),
             )
+            .when(!self.core.tools.has_ytdlp(), |d| {
+                d.child(
+                    div()
+                        .id("get-engine")
+                        .text_color(t.accent)
+                        .cursor_pointer()
+                        .hover(|s| s.underline())
+                        .child("Install media engine")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.options(Tab::Engine, window, cx)
+                            }),
+                        ),
+                )
+            })
     }
 
-    // ---------- menus and messages ----------
-    fn menu(&self, menu: &Menu, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.theme;
-        type Act = Box<dyn Fn(&mut MainWindow, &mut Window, &mut Context<MainWindow>)>;
-        let line = |mark: &'static str, label: &'static str, act: Act| {
-            let color = if label.starts_with("Delete") {
-                t.critical
-            } else {
-                t.text
-            };
-            row()
-                .id(label)
-                .gap_3()
-                .h(px(32.))
-                .px_3()
-                .rounded(px(4.))
-                .text_size(px(13.))
-                .text_color(color)
-                .hover(|s| s.bg(t.hover))
-                .child(if mark.is_empty() {
-                    div().size(px(16.)).into_any_element()
-                } else {
-                    icon(mark, 16., color).into_any_element()
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.menu = None;
-                    act(this, window, cx);
-                    cx.notify();
-                }))
-                .into_any_element()
-        };
-        let rule = || {
+    /// The frame that is drawn with the mouse, inside the list.
+    fn draw_band(&self, b: &Band) -> Option<impl IntoElement + use<>> {
+        let list = self.list_scroll.0.borrow().base_handle.bounds();
+        let from = b.from - list.origin + self.scrolled();
+        let to = b.to - list.origin;
+        let inside = |v: Pixels, max: Pixels| v.clamp(px(0.), max);
+        let (x1, x2) = (from.x.min(to.x), from.x.max(to.x));
+        let (y1, y2) = (from.y.min(to.y), from.y.max(to.y));
+        if x2 - x1 < px(4.) && y2 - y1 < px(4.) {
+            return None;
+        }
+        let (x1, x2) = (inside(x1, list.size.width), inside(x2, list.size.width));
+        let (y1, y2) = (inside(y1, list.size.height), inside(y2, list.size.height));
+        let accent = self.theme.accent;
+        Some(
             div()
-                .h(px(1.))
-                .my_1()
-                .bg(t.stroke_strong)
-                .into_any_element()
-        };
-        let mut lines: Vec<AnyElement> = vec![];
-        let at = match menu {
-            Menu::Sort(at) => {
-                for (sort, label) in SORTS {
-                    let mark = if self.sort == sort { "checkmark" } else { "" };
-                    lines.push(line(
-                        mark,
-                        label,
-                        Box::new(move |w, _, cx| {
-                            if w.sort != sort {
-                                w.sort_by(sort, cx);
-                            }
-                        }),
-                    ));
-                }
-                *at
-            }
-            Menu::Downloads(at) => {
-                let one = self.one_selected().cloned();
-                let is = |f: fn(&View) -> bool| self.selection().any(f);
-                if let Some(v) = &one {
-                    let path = v.save_path.clone();
-                    if v.status == Status::Completed {
-                        let file = path.clone();
-                        lines.push(line(
-                            "open",
-                            "Open",
-                            Box::new(move |w, _, cx| w.open_file(&file, cx)),
-                        ));
-                    }
-                    lines.push(line(
-                        "folder_open",
-                        "Show in folder",
-                        Box::new(move |w, _, cx| w.show_in_folder(&path, cx)),
-                    ));
-                }
-                if is(|v| !is_active(v.status) && v.status != Status::Completed) {
-                    lines.push(line(
-                        "play",
-                        "Resume",
-                        Box::new(|w, _, _| w.resume(&w.ids())),
-                    ));
-                }
-                if is(|v| is_active(v.status) || v.status == Status::Queued) {
-                    lines.push(line(
-                        "pause",
-                        "Pause",
-                        Box::new(|w, _, _| w.pause(&w.ids())),
-                    ));
-                }
-                if !lines.is_empty() {
-                    lines.push(rule());
-                }
-                if let Some(v) = &one {
-                    let (url, id) = (v.url.clone(), v.id.clone());
-                    lines.push(line(
-                        "link",
-                        "Copy download link",
-                        Box::new(move |w, _, cx| w.copy(&url, cx)),
-                    ));
-                    let again = id.clone();
-                    lines.push(line(
-                        "rename",
-                        "Rename…",
-                        Box::new(move |w, window, cx| w.ask_name(&id, window, cx)),
-                    ));
-                    if matches!(v.status, Status::Completed | Status::Error) {
-                        lines.push(line(
-                            "arrow_clockwise",
-                            "Download again",
-                            Box::new(move |w, _, _| w.core.manager.redownload(&again)),
-                        ));
-                    }
-                }
-                lines.push(if is(|v| !v.in_queue) {
-                    line(
-                        "text_bullet_list_square",
-                        "Add to queue",
-                        Box::new(|w, _, _| w.core.manager.set_queued(&w.ids(), true)),
-                    )
-                } else {
-                    line(
-                        "dismiss",
-                        "Remove from queue",
-                        Box::new(|w, _, _| w.core.manager.set_queued(&w.ids(), false)),
-                    )
-                });
-                lines.push(rule());
-                lines.push(line(
-                    "delete",
-                    "Delete…",
-                    Box::new(|w, _, _| w.ask_delete(w.ids())),
-                ));
-                *at
-            }
-        };
-        let close = cx.listener(|this, _: &MouseDownEvent, _, cx| {
-            this.menu = None;
-            cx.notify();
-        });
-        deferred(
-            anchored()
-                .position(at)
-                .snap_to_window_with_margin(px(8.))
-                .child(
-                    column()
-                        .occlude()
-                        .min_w(px(220.))
-                        .p_1()
-                        .rounded(px(8.))
-                        .bg(t.flyout)
-                        .border_1()
-                        .border_color(t.stroke_strong)
-                        .shadow_lg()
-                        .children(lines)
-                        .on_mouse_down_out(close),
-                ),
+                .absolute()
+                .left(x1)
+                .top(y1)
+                .w(x2 - x1)
+                .h(y2 - y1)
+                .border_1()
+                .border_color(accent)
+                .bg(accent.opacity(0.15)),
         )
-        .with_priority(2)
-        .into_any_element()
     }
 
+    // ---------- messages ----------
     fn messages(&self) -> impl IntoElement {
         let t = self.theme;
         column()
@@ -1424,8 +1424,20 @@ impl MainWindow {
 impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
+        self.thumbs.next_frame();
+        let n = card_grid(f32::from(window.viewport_size().width) - BESIDE_LIST).0;
         let list = if self.shown.is_empty() {
             self.empty(cx).into_any_element()
+        } else if self.cards {
+            uniform_list(
+                "cards",
+                self.shown.len().div_ceil(n),
+                cx.processor(Self::card_rows),
+            )
+            .track_scroll(&self.list_scroll)
+            .size_full()
+            .py(px(6.))
+            .into_any_element()
         } else {
             uniform_list("downloads", self.shown.len(), cx.processor(Self::rows))
                 .track_scroll(&self.list_scroll)
@@ -1437,6 +1449,7 @@ impl Render for MainWindow {
             .one_selected()
             .cloned()
             .map(|v| self.details(&v, cx).into_any_element());
+        let dialog = self.draw_dialog(window, cx);
         let content = column()
             .flex_1()
             .min_w_0()
@@ -1445,18 +1458,19 @@ impl Render for MainWindow {
             .border_t_1()
             .border_l_1()
             .border_color(t.stroke)
-            .bg(if self.mica {
+            .bg(if look::mica() {
                 t.layer
             } else {
                 mix(t.bg, t.card_solid, 0.55)
             })
+            .children(self.new_version(cx))
             .child(self.list_title(cx))
             .child(
                 column()
                     .flex_1()
                     .min_h_0()
                     .px_4()
-                    .child(self.list_head(window, cx))
+                    .when(!self.cards, |d| d.child(self.list_head(window, cx)))
                     .child(
                         div()
                             .id("list")
@@ -1467,12 +1481,12 @@ impl Render for MainWindow {
                             .vertical_scrollbar(&self.list_scroll)
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
+                                cx.listener(|this, e: &MouseDownEvent, window, cx| {
                                     window.focus(&this.focus, cx);
-                                    this.selected.clear();
-                                    cx.notify();
+                                    this.start_band(e, cx);
                                 }),
-                            ),
+                            )
+                            .children(self.band.as_ref().and_then(|b| self.draw_band(b))),
                     ),
             )
             .children(details);
@@ -1481,15 +1495,23 @@ impl Render for MainWindow {
             .relative()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
-            .font_family(if cfg!(windows) {
-                "Segoe UI"
-            } else {
-                ".SystemUIFont"
+            .when(self.band.is_some(), |d| {
+                d.on_mouse_move(
+                    cx.listener(|this, e: &MouseMoveEvent, _, cx| this.move_band(e.position, cx)),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                        this.band = None;
+                        cx.notify();
+                    }),
+                )
             })
+            .font_family(FONT)
             .text_size(px(14.))
             .line_height(px(20.))
             .text_color(t.text)
-            .when(!self.mica, |d| d.bg(t.bg))
+            .when(!look::mica(), |d| d.bg(t.bg))
             .child(self.title_bar(window, cx))
             .child(self.command_bar(window, cx))
             .child(
@@ -1500,9 +1522,9 @@ impl Render for MainWindow {
                     .child(self.side_bar(cx))
                     .child(content),
             )
-            .child(self.status_bar())
-            .children(self.menu.as_ref().map(|m| self.menu(m, cx)))
-            .children(self.dialog.as_ref().map(|d| self.dialog(d, cx)))
+            .child(self.status_bar(cx))
+            .children(open_menu(self, cx))
+            .children(dialog)
             .child(self.messages())
     }
 }

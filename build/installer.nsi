@@ -17,6 +17,14 @@ ManifestDPIAware true
   !define OUT "../dist/ODM-Setup-${VERSION}-x64.exe"
 !endif
 
+; -DPREVIEW = -DBETA for the version without web pages
+!ifdef PREVIEW
+  !define BETA
+  !define APPNAME "Omni Download Manager Preview"
+  !define EXE "ODM-Preview.exe"
+  !define DATA "ODM Preview"
+  !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniDownloadManagerPreview"
+!else
 ; -DBETA = a test build: it lives next to the real ODM and shares nothing with it
 !ifdef BETA
   !define APPNAME "Omni Download Manager Beta"
@@ -28,6 +36,7 @@ ManifestDPIAware true
   !define EXE "ODM.exe"
   !define DATA "ODM"
   !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniDownloadManager"
+!endif
 !endif
 ; the version as Windows wants it (only numbers)
 !ifndef NUMBERS
