@@ -8,7 +8,10 @@ use tauri::{
     window::{Color, Effect, EffectsBuilder},
 };
 
-use crate::{channel::NAME, platform, shell};
+use crate::{
+    channel::{BETA, NAME},
+    platform, shell,
+};
 
 struct Look<'a> {
     label: &'a str,
@@ -18,12 +21,25 @@ struct Look<'a> {
     on_top: bool,
 }
 
+const MIN_MAIN: (f64, f64) = (900.0, 560.0);
+
 /// Must not run on the main thread, except while the app starts.
 fn open(app: &AppHandle, look: &Look) {
+    let mut size = look.size;
+    if look.main
+        && let Ok(Some(m)) = app.primary_monitor()
+    {
+        // small screens: leave room for the taskbar
+        let screen = m.work_area().size.to_logical::<f64>(m.scale_factor());
+        size = (
+            size.0.min(screen.width - 24.0).max(MIN_MAIN.0),
+            size.1.min(screen.height - 24.0).max(MIN_MAIN.1),
+        );
+    }
     let url = WebviewUrl::App(look.page.into());
     let mut b = WebviewWindowBuilder::new(app, look.label, url)
         .title(NAME)
-        .inner_size(look.size.0, look.size.1)
+        .inner_size(size.0, size.1)
         .decorations(false)
         .shadow(true)
         .visible(false)
@@ -43,7 +59,7 @@ fn open(app: &AppHandle, look: &Look) {
             }
         });
     if look.main {
-        b = b.min_inner_size(900.0, 560.0);
+        b = b.min_inner_size(MIN_MAIN.0, MIN_MAIN.1);
     } else {
         // some systems give windows of a fixed size their own default size
         b = b
@@ -58,6 +74,10 @@ fn open(app: &AppHandle, look: &Look) {
     } else {
         b.background_color(Color(0xf3, 0xf3, 0xf3, 255))
     };
+    // lets test/e2e/windows.js use the windows of a test build like a person would
+    if BETA && let Ok(port) = std::env::var("ODM_TEST_PORT") {
+        b = b.additional_browser_args(&format!("--remote-debugging-port={port}"));
+    }
     if let Err(e) = b.build() {
         eprintln!("The window {} could not be opened: {e}", look.label);
     }

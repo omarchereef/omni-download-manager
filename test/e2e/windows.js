@@ -63,7 +63,7 @@ const site = http.createServer((q, r) => {
   })();
 });
 
-const env = { ...process.env, ODM_DATA_DIR: data, ODM_REAL_DIR: real, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' };
+const env = { ...process.env, ODM_DATA_DIR: data, ODM_REAL_DIR: real, ODM_TEST_PORT: '9333' };
 let app, url;
 const pages = () => app.contexts().flatMap((c) => c.pages());
 const page = (part, ms) => until('window ' + part, () => pages().find((p) => p.url().includes(part)), ms);
@@ -273,6 +273,7 @@ const steps = {
       failed++;
       console.log(`FAIL ${name}\n${e.stack}`);
       try { screen('failed-' + failed); } catch {}
+      if (!app) break; // nothing else can work
     }
   }
   if (ctx.browser) await ctx.browser.close().catch(() => {});
