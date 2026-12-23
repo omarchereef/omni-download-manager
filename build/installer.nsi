@@ -73,7 +73,7 @@ Section "Install"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Omar Chereef"
-  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/OMC13/omni-download-manager"
+  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/omarchereef/omni-download-manager"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall ODM.exe"'

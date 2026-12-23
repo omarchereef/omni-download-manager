@@ -4,8 +4,8 @@
 Multi-connection downloads · smart categories · card view with previews · videos, audio, images and 3D models from any site.</p>
 
 <p align="center">
-  <a href="https://github.com/OMC13/omni-download-manager/releases/latest"><img src="https://img.shields.io/github/v/release/OMC13/omni-download-manager?label=download&color=3D5BF5" alt="Latest release"></a>
-  <a href="https://github.com/OMC13/omni-download-manager/releases"><img src="https://img.shields.io/github/downloads/OMC13/omni-download-manager/total?color=6A2EE8" alt="Downloads"></a>
+  <a href="https://github.com/omarchereef/omni-download-manager/releases/latest"><img src="https://img.shields.io/github/v/release/omarchereef/omni-download-manager?label=download&color=3D5BF5" alt="Latest release"></a>
+  <a href="https://github.com/omarchereef/omni-download-manager/releases"><img src="https://img.shields.io/github/downloads/omarchereef/omni-download-manager/total?color=6A2EE8" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-2E9BFF" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
   <a href="https://ba9chich.com/en/omarcherifx33"><img src="https://img.shields.io/badge/support-Ba9chich-e8557a" alt="Support on Ba9chich"></a>
@@ -17,17 +17,17 @@ Multi-connection downloads · smart categories · card view with previews · vid
   <tr><th>Version</th><th>Download</th><th>Requirements</th></tr>
   <tr>
     <td><b>⭐ Installer (recommended)</b><br><sub>Installs in seconds, no admin rights, updates itself</sub></td>
-    <td align="center"><a href="https://github.com/OMC13/omni-download-manager/releases/latest/download/ODM-Setup-x64.exe"><img src="https://img.shields.io/badge/Download-Setup%20.exe-0067C0?style=for-the-badge&logo=windows&logoColor=white" alt="Download the installer"></a></td>
+    <td align="center"><a href="https://github.com/omarchereef/omni-download-manager/releases/latest/download/ODM-Setup-x64.exe"><img src="https://img.shields.io/badge/Download-Setup%20.exe-0067C0?style=for-the-badge&logo=windows&logoColor=white" alt="Download the installer"></a></td>
     <td>Windows 10 / 11 (64-bit)</td>
   </tr>
   <tr>
     <td><b>Portable</b><br><sub>Unzip and run <code>ODM.exe</code>, nothing installed</sub></td>
-    <td align="center"><a href="https://github.com/OMC13/omni-download-manager/releases/latest/download/ODM-Portable-x64.zip"><img src="https://img.shields.io/badge/Download-Portable%20.zip-555E6B?style=flat-square&logo=windows&logoColor=white" alt="Download the portable version"></a></td>
+    <td align="center"><a href="https://github.com/omarchereef/omni-download-manager/releases/latest/download/ODM-Portable-x64.zip"><img src="https://img.shields.io/badge/Download-Portable%20.zip-555E6B?style=flat-square&logo=windows&logoColor=white" alt="Download the portable version"></a></td>
     <td>Windows 10 / 11 (64-bit)</td>
   </tr>
   <tr>
     <td><b>Source code</b><br><sub>For developers only</sub></td>
-    <td align="center"><a href="https://github.com/OMC13/omni-download-manager/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/Download-Source%20.zip-555E6B?style=flat-square&logo=github&logoColor=white" alt="Download the source code"></a></td>
+    <td align="center"><a href="https://github.com/omarchereef/omni-download-manager/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/Download-Source%20.zip-555E6B?style=flat-square&logo=github&logoColor=white" alt="Download the source code"></a></td>
     <td>Node.js 22</td>
   </tr>
 </table>
@@ -104,7 +104,7 @@ Video sites are handled by the free, open-source **yt-dlp**, **FFmpeg** and **De
 ## 💜 Support ODM
 ODM is free and open source, and I build it in my spare time. If it helps you, you can support its development with a small tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)**. Every bit helps me keep improving ODM and building more free tools.
 
-You can also ⭐ **star this repository**, report bugs, suggest ideas in [Issues](https://github.com/OMC13/omni-download-manager/issues), and share ODM with a friend. Inside the app, click **Support** next to *Options*.
+You can also ⭐ **star this repository**, report bugs, suggest ideas in [Issues](https://github.com/omarchereef/omni-download-manager/issues), and share ODM with a friend. Inside the app, click **Support** next to *Options*.
 
 ---
 
