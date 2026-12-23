@@ -211,6 +211,9 @@ impl MainWindow {
             next_id: 0,
             _watching: watching,
         };
+        if this.mica {
+            native::prepare_mica(window);
+        }
         this.look(window, cx);
         this.reload(cx);
         // once Windows has drawn the window, it shows whether there is Mica

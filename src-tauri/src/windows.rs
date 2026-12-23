@@ -83,7 +83,7 @@ fn open(app: &AppHandle, look: &Look) {
         #[cfg(windows)]
         Ok(w) if test("frame") => {
             if let Ok(h) = w.hwnd() {
-                platform::extend_frame(h.0);
+                platform::extend_frame(h.0, false);
             }
         }
         Ok(_) => {}

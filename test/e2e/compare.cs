@@ -117,6 +117,9 @@ static class Compare {
     keybd(0x1B);
     Thread.Sleep(1200);
     Shot("active");
+    foreach (var at in new[] { new Point(230, 20), new Point(60, H - 60), new Point(W - 80, 60) })
+      using (var b = Grab(new Rectangle(at.X, at.Y, 1, 1))) Console.WriteLine(" background at " + at + ": " + b.GetPixel(0, 0));
+    if (a.Length > 5) { Kill(); return; } // only the picture was wanted
     Console.WriteLine(" memory with the window: " + Memory());
 
     var rows = new Rectangle(300, 330, 260, 110);

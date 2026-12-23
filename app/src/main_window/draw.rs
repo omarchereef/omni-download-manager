@@ -27,6 +27,19 @@ const ROW: f32 = 60.;
 /// size, status, speed, time left, date added
 const COLUMNS: [f32; 5] = [86., 184., 92., 100., 142.];
 
+/// The name needs room: in a narrow window the columns at the right are left out.
+fn columns(window: &Window) -> usize {
+    // side bar, margins and the least a name needs
+    let mut room = f32::from(window.viewport_size().width) - 252. - 60. - 220.;
+    COLUMNS
+        .iter()
+        .take_while(|w| {
+            room -= *w + 12.;
+            room >= 0.
+        })
+        .count()
+}
+
 static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| {
     let png = include_bytes!("../../../assets/icon-small.png");
     Arc::new(Image::from_bytes(ImageFormat::Png, png.to_vec()))
@@ -598,7 +611,7 @@ impl MainWindow {
             )
     }
 
-    fn list_head(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn list_head(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         let head = |sort: Sort, label: &'static str| {
             row()
@@ -621,7 +634,6 @@ impl MainWindow {
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.sort_by(sort, cx)))
         };
-        let [size, status, speed, left, added] = COLUMNS;
         row()
             .flex_none()
             .gap_3()
@@ -633,11 +645,19 @@ impl MainWindow {
             .text_size(px(12.))
             .text_color(t.text_2)
             .child(head(Sort::Name, "Name").flex_1().min_w_0())
-            .child(head(Sort::Size, "Size").w(px(size)))
-            .child(head(Sort::Progress, "Status").w(px(status)))
-            .child(head(Sort::Speed, "Speed").w(px(speed)))
-            .child(head(Sort::Eta, "Time left").w(px(left)))
-            .child(head(Sort::Created, "Date added").w(px(added)))
+            .children(
+                [
+                    (Sort::Size, "Size"),
+                    (Sort::Progress, "Status"),
+                    (Sort::Speed, "Speed"),
+                    (Sort::Eta, "Time left"),
+                    (Sort::Created, "Date added"),
+                ]
+                .into_iter()
+                .zip(COLUMNS)
+                .take(columns(window))
+                .map(|((sort, label), w)| head(sort, label).flex_none().w(px(w))),
+            )
     }
 
     fn status(&self, v: &View) -> AnyElement {
@@ -771,19 +791,18 @@ impl MainWindow {
     fn rows(
         &mut self,
         range: Range<usize>,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let fit = columns(window);
         let t = self.theme;
         let shown = self.shown.get(range).unwrap_or_default();
         let views = shown.iter().filter_map(|id| self.items.get(id));
-        views.map(|v| self.line(v, &t, cx)).collect()
+        views.map(|v| self.line(v, fit, &t, cx)).collect()
     }
 
-    fn line(&self, v: &View, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn line(&self, v: &View, fit: usize, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let on = self.selected.contains(&v.id);
-        let [size, status, rate, left, added] = COLUMNS;
-        let cell = |w: f32, s: String| div().flex_none().w(px(w)).truncate().child(s);
         let (badge, color) = match v.status {
             Status::Completed => ("", t.text),
             s if is_active(s) => ("arrow_download_f", t.accent),
@@ -820,6 +839,16 @@ impl MainWindow {
                     .child(icon(badge, 12., color)),
             )
         });
+        let text = |s: String| s.into_any_element();
+        let busy = is_active(v.status);
+        let counting = v.status == Status::Downloading;
+        let cells = [
+            text(bytes(v.size)),
+            self.status(v),
+            text(if busy { speed(v.speed) } else { String::new() }),
+            text(if counting { eta(v.eta) } else { String::new() }),
+            text(date(v.created)),
+        ];
         let card = row()
             .id(SharedString::from(v.id.clone()))
             .group("row")
@@ -886,25 +915,13 @@ impl MainWindow {
                         ),
                 ),
             )
-            .child(cell(size, bytes(v.size)))
-            .child(div().flex_none().w(px(status)).child(self.status(v)))
-            .child(cell(
-                rate,
-                if is_active(v.status) {
-                    speed(v.speed)
-                } else {
-                    String::new()
-                },
-            ))
-            .child(cell(
-                left,
-                if v.status == Status::Downloading {
-                    eta(v.eta)
-                } else {
-                    String::new()
-                },
-            ))
-            .child(cell(added, date(v.created)))
+            .children(
+                cells
+                    .into_iter()
+                    .zip(COLUMNS)
+                    .take(fit)
+                    .map(|(cell, w)| div().flex_none().w(px(w)).truncate().child(cell)),
+            )
             .child(self.row_buttons(v, cx));
         let press = |button| {
             let id = v.id.clone();
@@ -1436,7 +1453,7 @@ impl Render for MainWindow {
                     .flex_1()
                     .min_h_0()
                     .px_4()
-                    .child(self.list_head(cx))
+                    .child(self.list_head(window, cx))
                     .child(
                         div()
                             .id("list")

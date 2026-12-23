@@ -74,6 +74,14 @@ mod win {
         };
     }
 
+    /// Windows draws Mica only where the window's frame reaches: that has to be everywhere.
+    pub fn prepare_mica(window: &Window) {
+        let look = std::env::var("ODM_TEST_LOOK").unwrap_or_default();
+        if let (Some(h), true) = (hwnd(window), look != "plain") {
+            platform::extend_frame(h.0, look == "top");
+        }
+    }
+
     pub fn bring_to_front(window: &Window) {
         if let Some(h) = hwnd(window) {
             // SAFETY: takes no pointers
@@ -98,10 +106,11 @@ mod win {
             let _ = ClientToScreen(h, &mut at);
         }
         platform::screen_colour(at.x, at.y).is_none_or(|rgb| {
+            // without Mica a light window is quite white there, and a dark one nearly black
             if dark {
-                rgb.iter().all(|c| *c > 5 && *c < 200)
+                rgb.iter().any(|c| *c > 20) && rgb.iter().all(|c| *c < 200)
             } else {
-                rgb.iter().all(|c| *c > 60)
+                rgb.iter().any(|c| *c < 252)
             }
         })
     }
@@ -173,6 +182,7 @@ mod other {
     pub fn bring_to_front(window: &Window) {
         window.activate_window();
     }
+    pub fn prepare_mica(_: &Window) {}
     pub fn has_mica(_: &Window, _: bool) -> bool {
         false
     }

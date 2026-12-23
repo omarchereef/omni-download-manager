@@ -112,16 +112,17 @@ mod win {
             == Some(0)
     }
 
-    /// Windows draws its backdrop only where the frame reaches: everywhere.
-    pub fn extend_frame(window: *mut std::ffi::c_void) {
-        let all = MARGINS {
-            cxLeftWidth: -1,
-            cxRightWidth: -1,
-            cyTopHeight: -1,
-            cyBottomHeight: -1,
+    /// Windows draws its backdrop only where the frame reaches: everywhere, or just past the top edge.
+    pub fn extend_frame(window: *mut std::ffi::c_void, only_top: bool) {
+        let side = if only_top { 0 } else { -1 };
+        let margins = MARGINS {
+            cxLeftWidth: side,
+            cxRightWidth: side,
+            cyTopHeight: if only_top { 1 } else { -1 },
+            cyBottomHeight: side,
         };
-        // SAFETY: `all` outlives the call; a wrong window only gives an error
-        let _ = unsafe { DwmExtendFrameIntoClientArea(HWND(window), &all) };
+        // SAFETY: `margins` outlives the call; a wrong window only gives an error
+        let _ = unsafe { DwmExtendFrameIntoClientArea(HWND(window), &margins) };
     }
 
     pub fn screen_colour(x: i32, y: i32) -> Option<[u8; 3]> {
