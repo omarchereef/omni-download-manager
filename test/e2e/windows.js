@@ -130,6 +130,8 @@ const steps = {
     this.browser = await chromium.launchPersistentContext(path.join(work, 'browser'), { headless: false, channel: 'chromium', acceptDownloads: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
     const tab = await this.browser.newPage();
     await tab.goto(url);
+    const worker = this.browser.serviceWorkers()[0] || (await this.browser.waitForEvent('serviceworker'));
+    await until('the extension finds ODM', () => worker.evaluate(() => isAlive()));
     await tab.click('#a');
     const pair = await page('pair.html');
     await pair.locator('#q').filter({ hasText: 'Connect Chrome to ODM?' }).waitFor();
@@ -201,6 +203,7 @@ const steps = {
     await until('dark', () => p.evaluate(() => document.documentElement.classList.contains('dark')));
     await sleep(800);
     screen('6-dark');
+    await ask(p, 'save-settings', { theme: 'light' });
     const found = (await ask(p, 'browsers')).filter((b) => b.installed).map((b) => b.id);
     assert(found.includes('edge') && found.includes('chrome'), 'found ' + found);
     // the Recycle Bin

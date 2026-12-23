@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     Cookie, Error, HeaderMap, Item, Job, Kind, Limiter, NewDownload, OnServer, Outcome, Progress,
     ServerInfo, SettingsStore, Status, Tools, Url, View, categorize, download,
-    engine::{OldState, adopt, suffixed},
+    engine::{OldState, adopt, on_disk, suffixed},
     ext_of, file_name_from_url, free_path, from_js,
     media::{self, MediaEvent},
     now_ms, sanitize_file_name,
@@ -233,11 +233,14 @@ impl Manager {
             if !matches!(it.status, Status::Completed | Status::Error) {
                 it.status = Status::Paused;
             }
-            if let Ok(old) = old
-                && it.kind == Kind::Http
-                && it.status != Status::Completed
-            {
-                let _ = adopt(&it.save_path, &it.url, old);
+            if it.kind == Kind::Http && it.status != Status::Completed {
+                if let Ok(old) = old {
+                    let _ = adopt(&it.save_path, &it.url, old);
+                }
+                if let Some((done, parts)) = on_disk(&it.save_path) {
+                    it.downloaded = done as f64;
+                    it.segments = parts;
+                }
             }
             import_plain_cookies(&mut it);
             if !it.cookies.is_empty() {

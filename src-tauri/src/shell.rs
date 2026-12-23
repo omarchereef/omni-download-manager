@@ -367,11 +367,14 @@ pub fn send_colours(app: &AppHandle) {
         return;
     };
     let now = json!({ "dark": is_dark(app), "accent": platform::accent() });
-    let mut last = shell.colours.lock().expect("no panics while locked");
-    if *last != now {
+    let last = std::mem::replace(
+        &mut *shell.colours.lock().expect("no panics while locked"),
+        now.clone(),
+    );
+    if last != now {
+        windows::set_backdrop(app, now["dark"] == true);
         let _ = app.emit("theme", &now);
         let _ = app.emit("accent", &now["accent"]);
-        *last = now;
     }
 }
 

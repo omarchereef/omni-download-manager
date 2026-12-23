@@ -3,7 +3,8 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use odm_core::Described;
 use tauri::{
-    AppHandle, Manager as _, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    AppHandle, LogicalSize, Manager as _, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    utils::config::WindowEffectsConfig,
     webview::PageLoadEvent,
     window::{Color, Effect, EffectsBuilder},
 };
@@ -67,8 +68,7 @@ fn open(app: &AppHandle, look: &Look) {
             .max_inner_size(look.size.0, look.size.1);
     }
     b = if platform::is_win11() {
-        b.transparent(true)
-            .effects(EffectsBuilder::new().effect(Effect::Mica).build())
+        b.transparent(true).effects(backdrop(shell::is_dark(app)))
     } else if shell::is_dark(app) {
         b.background_color(Color(0x20, 0x20, 0x20, 255))
     } else {
@@ -80,6 +80,41 @@ fn open(app: &AppHandle, look: &Look) {
     }
     if let Err(e) = b.build() {
         eprintln!("The window {} could not be opened: {e}", look.label);
+    }
+}
+
+/// Windows 11's Mica. It does not follow the theme chosen in ODM by itself.
+fn backdrop(dark: bool) -> WindowEffectsConfig {
+    let mica = if dark {
+        Effect::MicaDark
+    } else {
+        Effect::MicaLight
+    };
+    EffectsBuilder::new().effect(mica).build()
+}
+
+pub fn set_backdrop(app: &AppHandle, dark: bool) {
+    if platform::is_win11() {
+        for w in app.webview_windows().values() {
+            let _ = w.set_effects(backdrop(dark));
+        }
+    }
+}
+
+/// Resizes a small window and keeps all of it on the screen.
+pub fn resize(w: &WebviewWindow, size: LogicalSize<f64>) {
+    // small windows have a fixed size, which has to move with it
+    let _ = w.set_min_size(None::<LogicalSize<f64>>);
+    let _ = w.set_max_size(None::<LogicalSize<f64>>);
+    let _ = w.set_size(size);
+    let (Ok(Some(m)), Ok(at)) = (w.current_monitor(), w.outer_position()) else {
+        return;
+    };
+    let bottom = m.work_area().position.y + m.work_area().size.height as i32;
+    let height = size.to_physical::<i32>(m.scale_factor()).height;
+    let y = (bottom - height).max(m.work_area().position.y);
+    if at.y > y {
+        let _ = w.set_position(tauri::PhysicalPosition::new(at.x, y));
     }
 }
 

@@ -312,7 +312,7 @@ pub async fn odm(
         // ---------- title bar ----------
         "win-size" => {
             let size = LogicalSize::new(a.next::<f64>()?, a.next::<f64>()?);
-            let _ = window.set_size(size);
+            windows::resize(&window, size);
             done
         }
         "win-min" => {

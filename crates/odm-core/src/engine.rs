@@ -231,6 +231,14 @@ impl State {
     }
 }
 
+/// Bytes and parts that are already on disk. Fresher than the list after a crash.
+pub(crate) fn on_disk(dest: &Path) -> Option<(u64, Vec<Part>)> {
+    let state = std::fs::read(suffixed(dest, ".odmstate")).ok()?;
+    let state: State = serde_json::from_slice(&state).ok()?;
+    let done = state.segments.iter().map(|s| s.pos - s.start).sum();
+    Some((done, state.segments))
+}
+
 /// ODM 1.x kept the state of a partial file in its list. Writes it where this engine looks for it. Whatever looks
 /// wrong is left alone: that download starts again from zero.
 pub(crate) fn adopt(dest: &Path, url: &str, old: OldState) -> Option<()> {
