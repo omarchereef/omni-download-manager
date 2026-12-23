@@ -534,32 +534,36 @@ impl MainWindow {
                     .child(format!("v{}", latest.version)),
             )
             .child(div().flex_1());
-        let small = |id: &'static str| {
+        let none = white.opacity(0.);
+        let small = |id: &'static str, rest: Hsla, over: Hsla| {
             row()
                 .id(id)
                 .h(px(28.))
                 .px_3()
                 .rounded(px(5.))
-                .hover(|s| s.bg(hsla(0., 0., 1., 0.15)))
+                .bg(rest)
+                .hover(move |s| s.bg(over))
         };
         Some(if busy {
             strip.child(format!("{:.0}%", u.progress * 100.))
         } else {
             strip
-                .child(small("whats-new").child("What’s new").on_click(
-                    cx.listener(|this, _, window, cx| this.options(Tab::Updates, window, cx)),
-                ))
                 .child(
-                    small("update-now")
-                        .bg(white)
-                        .hover(|s| s.bg(hsla(0., 0., 1., 0.9)))
+                    small("whats-new", none, glass)
+                        .child("What’s new")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.options(Tab::Updates, window, cx)
+                        })),
+                )
+                .child(
+                    small("update-now", white, white.opacity(0.9))
                         .text_color(parse("0067c0"))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child("Update now")
                         .on_click(cx.listener(|this, _, _, cx| this.install_update(cx))),
                 )
                 .child(
-                    small("not-now")
+                    small("not-now", none, glass)
                         .px_2()
                         .child(icon("dismiss", 14., white))
                         .on_click(cx.listener(move |this, _, _, cx| {

@@ -81,7 +81,8 @@ fn read_extensions(s: &str) -> Vec<String> {
 }
 
 impl MainWindow {
-    pub(super) fn edit_categories(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_categories(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
         let mut all = category_library();
         let words = |v: serde_json::Value| serde_json::from_value(v).unwrap_or_default();
         self.dialog = Some(Dialog::Categories(Editor {
@@ -146,6 +147,8 @@ impl MainWindow {
                 new,
             })
         });
+        // the field that was in use is gone: the keyboard belongs to the window again
+        window.focus(&self.focus, cx);
         if let Some(Dialog::Categories(e)) = &mut self.dialog {
             e.page = page;
             e.form = form;

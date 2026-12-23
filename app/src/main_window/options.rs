@@ -215,6 +215,7 @@ impl MainWindow {
             SliderEvent::Release(v) => this.save(json!({ "connections": v.start() }), cx),
         })
         .detach();
+        window.focus(&self.focus, cx);
         self.dialog = Some(Dialog::Options(Box::new(Options {
             tab,
             scroll: ScrollHandle::new(),
@@ -325,6 +326,7 @@ impl MainWindow {
             tab(label, mark, label, o.tab == k, &t)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.save_typed(window, cx);
+                    window.focus(&this.focus, cx);
                     if let Some(Dialog::Options(o)) = &mut this.dialog {
                         o.tab = k;
                         o.scroll.set_offset(Default::default());
