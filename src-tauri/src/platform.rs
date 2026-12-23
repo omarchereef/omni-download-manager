@@ -45,7 +45,8 @@ mod win {
     use tauri_winrt_notification::{IconCrop, Toast};
     use windows::{
         Win32::{
-            Foundation::{CloseHandle, SIZE},
+            Foundation::{CloseHandle, HWND, SIZE},
+            Graphics::Dwm::DwmExtendFrameIntoClientArea,
             Graphics::Gdi::{
                 BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
                 DeleteDC, DeleteObject, GetDC, GetDIBits, GetObjectW, GetPixel, HBITMAP, ReleaseDC,
@@ -55,6 +56,7 @@ mod win {
                 Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
                 Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE},
             },
+            UI::Controls::MARGINS,
             UI::{
                 Shell::{
                     IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
@@ -108,6 +110,18 @@ mod win {
         user_key(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
             .and_then(|k| k.get_value::<u32, _>("AppsUseLightTheme").ok())
             == Some(0)
+    }
+
+    /// Windows draws its backdrop only where the frame reaches: everywhere.
+    pub fn extend_frame(window: *mut std::ffi::c_void) {
+        let all = MARGINS {
+            cxLeftWidth: -1,
+            cxRightWidth: -1,
+            cyTopHeight: -1,
+            cyBottomHeight: -1,
+        };
+        // SAFETY: `all` outlives the call; a wrong window only gives an error
+        let _ = unsafe { DwmExtendFrameIntoClientArea(HWND(window), &all) };
     }
 
     pub fn screen_colour(x: i32, y: i32) -> Option<[u8; 3]> {

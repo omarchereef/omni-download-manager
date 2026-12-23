@@ -66,5 +66,4 @@
     if (k === 'f5' || k === 'f3' || k === 'f7' || (e.ctrlKey && ['r', 'p', 'f', 'g', 'j', 'u', 's', 'o', '+', '-', '=', '0'].includes(k))) e.preventDefault();
   }, true);
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
-  document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 })();

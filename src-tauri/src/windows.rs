@@ -67,7 +67,8 @@ fn open(app: &AppHandle, look: &Look) {
             .min_inner_size(look.size.0, look.size.1)
             .max_inner_size(look.size.0, look.size.1);
     }
-    b = if platform::is_win11() {
+    let test = |what: &str| BETA && std::env::var("ODM_TEST_LOOK").is_ok_and(|v| v.contains(what));
+    b = if platform::is_win11() && !test("opaque") {
         b.transparent(true).effects(backdrop(shell::is_dark(app)))
     } else if shell::is_dark(app) {
         b.background_color(Color(0x20, 0x20, 0x20, 255))
@@ -78,8 +79,15 @@ fn open(app: &AppHandle, look: &Look) {
     if BETA && let Ok(port) = std::env::var("ODM_TEST_PORT") {
         b = b.additional_browser_args(&format!("--remote-debugging-port={port}"));
     }
-    if let Err(e) = b.build() {
-        eprintln!("The window {} could not be opened: {e}", look.label);
+    match b.build() {
+        #[cfg(windows)]
+        Ok(w) if test("frame") => {
+            if let Ok(h) = w.hwnd() {
+                platform::extend_frame(h.0);
+            }
+        }
+        Ok(_) => {}
+        Err(e) => eprintln!("The window {} could not be opened: {e}", look.label),
     }
 }
 

@@ -1,35 +1,61 @@
-# Compares how fast the windows of the released ODM and of a test build answer, on the same machine.
+# How the windows of the released ODM, the last test build and this code feel, on the same machine.
 name: Speed comparison
 on:
   push:
     branches: ['claude/**']
-    paths: ['test/e2e/speed.js', '.github/workflows/rust-speed.yml']
+    paths: ['test/e2e/speed.js', 'test/e2e/feel.js', 'test/e2e/input.cs', '.github/workflows/rust-speed.yml']
 
 permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   speed:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
-      - name: Install both
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: app, save-if: false }
+      - run: cargo build --release --locked -p odm --features custom-protocol,beta
+        env: { CARGO_PROFILE_RELEASE_LTO: thin, CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8 }
+      - name: Install the others
+        shell: powershell
         run: |
           npm install --no-save --ignore-scripts --no-package-lock --prefix $env:TEMP\pw playwright@1
           gh release download --pattern "ODM-Setup-x64.exe" --dir real
-          $run = gh run list --workflow rust-test-build.yml --branch $env:GITHUB_REF_NAME --status success --limit 1 --json databaseId --jq ".[0].databaseId"
-          gh run download $run --name ODM-Beta --dir beta
-          foreach ($f in Get-ChildItem real, beta -Filter *.exe) { Start-Process $f.FullName /S -Wait }
-          Start-Sleep 5
-          taskkill /IM ODM.exe /T /F; taskkill /IM ODM-Beta.exe /T /F
+          gh run download 51373341668 --name ODM-Beta --dir beta
+          foreach ($f in Get-ChildItem real, beta -Filter *.exe) { (Start-Process $f.FullName /S -PassThru).WaitForExit() }
+          Start-Sleep 4
+          foreach ($n in 'ODM.exe', 'ODM-Beta.exe') { cmd /c "taskkill /IM $n /T /F 2>&1" }
+          mkdir shots, new | Out-Null
+          copy target\release\ODM.exe new\ODM-Beta.exe
+          Add-Type -Path test\e2e\input.cs -ReferencedAssemblies System.Drawing -OutputAssembly input.exe -OutputType ConsoleApplication
           exit 0
-      - name: Measure
+      - name: Feel
+        shell: cmd
         run: |
-          $env:NODE_PATH = "$env:TEMP\pw\node_modules"
-          foreach ($round in 1, 2) {
-            node test/e2e/speed.js "$env:LOCALAPPDATA\Programs\Omni Download Manager\ODM.exe" "$env:APPDATA\ODM"
-            node test/e2e/speed.js "$env:LOCALAPPDATA\Programs\Omni Download Manager Beta\ODM-Beta.exe" "$env:APPDATA\ODM Beta"
-          }
+          set NODE_PATH=%TEMP%\pw\node_modules
+          set P=%LOCALAPPDATA%\Programs
+          node test\e2e\feel.js "%P%\Omni Download Manager\ODM.exe" "%APPDATA%\ODM" released input.exe shots
+          node test\e2e\feel.js "%P%\Omni Download Manager Beta\ODM-Beta.exe" "%APPDATA%\ODM Beta" beta1 input.exe shots
+          node test\e2e\feel.js new\ODM-Beta.exe "%APPDATA%\ODM Beta" new input.exe shots
+          set ODM_TEST_LOOK=frame
+          node test\e2e\feel.js new\ODM-Beta.exe "%APPDATA%\ODM Beta" new-frame input.exe shots
+          set ODM_TEST_LOOK=opaque
+          node test\e2e\feel.js new\ODM-Beta.exe "%APPDATA%\ODM Beta" new-opaque input.exe shots
+          exit /b 0
+      - uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: shots }
+      - name: Speed
+        shell: cmd
+        run: |
+          set NODE_PATH=%TEMP%\pw\node_modules
+          node test\e2e\speed.js "%LOCALAPPDATA%\Programs\Omni Download Manager\ODM.exe" "%APPDATA%\ODM"
+          node test\e2e\speed.js new\ODM-Beta.exe "%APPDATA%\ODM Beta"
+          exit /b 0
