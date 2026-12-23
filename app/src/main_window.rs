@@ -214,9 +214,6 @@ impl MainWindow {
             next_id: 0,
             _watching: watching,
         };
-        if this.mica {
-            native::prepare_mica(window);
-        }
         this.look(window, cx);
         this.reload(cx);
         this
@@ -224,7 +221,7 @@ impl MainWindow {
 
     /// Once Windows has drawn the window in front of the others, it shows whether there is Mica.
     fn check_mica(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.mica || native::test_look().is_some() {
+        if !self.mica {
             return;
         }
         cx.spawn_in(window, async move |this, cx| {

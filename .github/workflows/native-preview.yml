@@ -49,11 +49,6 @@ jobs:
           compare.exe "%P%\Omni Download Manager Beta\ODM-Beta.exe" "%APPDATA%\ODM Beta" beta1 shots
           compare.exe "%P%\Omni Download Manager\ODM.exe" "%APPDATA%\ODM" released shots
           compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" native-dark shots dark
-          for %%L in (plain both caption frame) do (
-            set ODM_TEST_LOOK=%%L
-            compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" look-%%L shots light picture
-            compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" look-%%L-dark shots dark picture
-          )
           if exist "%APPDATA%\ODM Preview\crash.txt" type "%APPDATA%\ODM Preview\crash.txt"
           exit /b 0
       - uses: actions/upload-artifact@v4

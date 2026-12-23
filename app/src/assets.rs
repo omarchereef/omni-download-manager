@@ -16,7 +16,7 @@ static ICONS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
 
 /// The marks on the window's own buttons, as Windows 11 draws them.
 const CAPTION: [(&str, &str); 4] = [
-    ("min", "<path d='M0 5h10' stroke='#000'/>"),
+    ("min", "<path d='M0 5.5h10' stroke='#000'/>"),
     (
         "max",
         "<rect x='.5' y='.5' width='9' height='9' rx='1.5' stroke='#000' fill='none'/>",
