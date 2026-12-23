@@ -242,8 +242,8 @@ mod win {
             if lines == 0 {
                 return None;
             }
-            let see_through = data.chunks_exact(4).any(|p| p[3] != 0);
-            for p in data.chunks_exact_mut(4) {
+            let see_through = data.as_chunks::<4>().0.iter().any(|p| p[3] != 0);
+            for p in data.as_chunks_mut::<4>().0 {
                 p.swap(0, 2); // BGRA → RGBA
                 if see_through {
                     // colours are already multiplied by alpha: put them on white

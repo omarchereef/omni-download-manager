@@ -19,9 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: core }
+        with: { shared-key: core, cache-on-failure: true }
       - run: cargo test --locked -p odm-core
       - run: cargo clippy --locked -p odm-core --all-targets -- -D warnings
+      - run: cargo clippy --locked -p odm --features beta -- -D warnings
 
   app:
     runs-on: windows-latest
@@ -29,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: app }
+        with: { shared-key: app, cache-on-failure: true }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
@@ -42,8 +43,6 @@ jobs:
           $s = Get-AuthenticodeSignature dist/MicrosoftEdgeWebview2Setup.exe
           if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'The WebView2 setup is not signed by Microsoft' }
       - run: node build/rust-win.js --beta
-      - name: Clippy
-        run: cargo clippy --locked --release -p odm --features custom-protocol,beta -- -D warnings
       - uses: actions/upload-artifact@v4
         with:
           name: ODM-Beta
