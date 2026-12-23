@@ -33,6 +33,9 @@ jobs:
           cache: npm
       - run: npm ci
         if: steps.ver.outputs.skip == 'false'
+      - name: Test
+        if: steps.ver.outputs.skip == 'false'
+        run: npm test
       - name: Build ODM (portable)
         if: steps.ver.outputs.skip == 'false'
         run: npm run dist:win

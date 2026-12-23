@@ -1,23 +1,25 @@
-## Omni Download Manager 1.5.0
+## Omni Download Manager 1.5.1
 
-### ⚡ Much smaller updates
-- From now on, most updates download only ODM's own code and the browser extension (a few MB) instead of the whole installer, then restart ODM in seconds.
-- The full installer is used only when the app's engine (Electron) changes, or if the small update fails.
-- *This* update is still a full one, since the older versions don't know the new method yet.
+A security and reliability update, recommended for everyone.
 
-### 🫧 Page buttons you control
-- **✕ on the bubble:** hover the 3D/audio bubble at the bottom-right and click the small ✕ to hide it until the page is reloaded.
-- **👁 Show or hide per type:** in the extension popup, each type (videos, audio, images, 3D models) now has an eye button. It hides that type's buttons on pages while ODM **keeps detecting** them. Everything found still appears under *Found on this page* in the popup, including 3D models and Sketchfab files.
+### ⚠️ After updating: reconnect your browser
+1. Open your browser's extensions page and click **Reload** on the ODM extension (or restart the browser).
+2. ODM asks **Connect this browser?** Choose **Allow**. You are asked once per browser.
 
-### 🎨 Extension look
-- Slimmer Windows 11 style switches and thin scrollbars that match the rest of the UI (popup, panels and *Extract images*).
+Until then, the browser downloads files by itself, as if ODM were closed. If you installed the extension from a zip file, download the new zip below.
+
+### 🔒 Security
+- **Cookies stay with their own site.** With *Extract images* on pages that use several sites, or when a link redirected to another site, ODM could send one site's sign-in cookies to another. Each site now gets only its own.
+- **Cookies are encrypted on disk** with your Windows account's key. The downloads list used to keep them as plain text; existing lists are converted when ODM starts.
+- **Only extensions you approve can control ODM.** Before, any extension in your browser could send it commands. *Options › Browser extension* shows the connected browsers and can disconnect them.
+
+### 🛠 Fixes
+- **Safer resume.** If the file changed on the server while a download was paused, ODM now starts it again from zero instead of joining two different versions into a broken file.
 
 ### ⬇️ Downloads
 - **`ODM-Setup-x64.exe`**: the installer (recommended).
 - **`ODM-Portable-x64.zip`**: the portable version.
-- **`ODM-1.5.0-extension-…zip`**: the browser extension.
-
-> Reload the browser extension after updating (*Options › Browser extension*).
+- **`ODM-1.5.1-extension-…zip`**: the browser extension.
 
 ### 💜 Support
 ODM is free. If it helps you, a tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)** means a lot.

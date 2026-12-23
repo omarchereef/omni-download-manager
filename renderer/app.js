@@ -972,7 +972,14 @@ const PANES = {
       <p style="color:var(--text-2);margin:0 0 14px">The extension catches downloads, shows a download button on videos and audio, a small icon on images and a 3D-model finder. It talks to ODM on <code>127.0.0.1:${S.port || 6812}</code>.</p>
       <div id="guide"></div>
       ${list.map((b) => `<div class="tool">${icon(logo[b.id] || 'globe', 'xl')}<div class="grow"><b>${esc(b.name)}</b><small>${b.installed ? 'Installed on this PC' : 'Not found on this PC'}</small></div>
-        <button class="btn sm ${b.installed ? 'accent' : ''}" data-b="${b.id}">${icon('puzzle_piece')} Install extension</button></div>`).join('')}`;
+        <button class="btn sm ${b.installed ? 'accent' : ''}" data-b="${b.id}">${icon('puzzle_piece')} Install extension</button></div>`).join('')}
+      <div id="paired"></div>`;
+    const drawPaired = (l) => {
+      $('#paired', p).innerHTML = l.length ? `<div class="tool">${icon('shield_checkmark', 'xl')}<div class="grow"><b>Connected browsers</b><small>${esc([...new Set(l.map((x) => x.browser))].join(', '))}</small></div><button class="btn sm" id="unpair">Disconnect all</button></div>` : '';
+      const u = $('#unpair', p);
+      if (u) u.onclick = async () => { drawPaired(await api.invoke('unpair-all')); toast('Browsers disconnected. ODM asks again the next time one connects.', 'ok'); };
+    };
+    drawPaired(await api.invoke('paired'));
     $$('[data-b]', p).forEach((btn) => (btn.onclick = async () => {
       const r = await api.invoke('browser-install', btn.dataset.b);
       const ff = r.engine === 'firefox';

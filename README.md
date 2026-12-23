@@ -84,7 +84,7 @@ ODM checks this repository's releases and **notifies you when a new version is o
 ---
 
 ## 🧩 Browser extension
-For **Chrome, Edge, Opera / Opera GX, Brave, Vivaldi** and **Firefox**. Install it from *Options › Browser extension*.
+For **Chrome, Edge, Opera / Opera GX, Brave, Vivaldi** and **Firefox**. Install it from *Options › Browser extension*, then choose **Allow** when ODM asks to connect the browser (once per browser).
 
 - **Download this video:** a frosted-glass button just above any video. It lists **every quality with its size** (4K, 1080p60, 720p…), plus MP3 and the original audio. It works with YouTube, Instagram, Facebook, TikTok, X and thousands of other sites.
 - **Download only a part:** trim a range on a timeline (e.g. 5 minutes out of a 1-hour video), and ODM downloads just that section.
@@ -114,6 +114,7 @@ Requirements: Node.js 20+ (and NSIS to build the installer).
 ```bash
 npm install
 npm start                 # run in development
+npm test                  # run the tests
 npm run dist:win          # → dist/ODM-win32-x64/ODM.exe (portable)
 npm run dist:installer    # → dist/ODM-Setup-x.y.z-x64.exe (needs NSIS: choco install nsis / apt install nsis)
 ```
@@ -129,7 +130,7 @@ Browser extension ──HTTP 127.0.0.1:6812──► ODM (Electron)
                                            ├─ updater.js    GitHub Releases updates
                                            └─ renderer/     Windows 11 UI
 ```
-The local API answers only on `127.0.0.1` and refuses requests from web pages: only browser-extension origins are accepted.
+The local API answers only on `127.0.0.1` and refuses requests from web pages. A browser extension must be approved once in ODM (it then proves itself with a secret token), so other extensions can't control the app. Cookies are sent only to the site they belong to, and are stored encrypted.
 
 ## Credits
 Created by **Omar Chereef** · [Ba9chich](https://ba9chich.com/en/omarcherifx33) · [Instagram](https://www.instagram.com/omar_chereef/) · [TikTok](https://www.tiktok.com/@omar_chereef)

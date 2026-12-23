@@ -62,4 +62,18 @@ function install(id, { resourcesDir, dataDir, shell, clipboard }) {
   return { folder: dst, target, page: b.page, engine: b.engine, launched: !!exe, name: b.name };
 }
 
-module.exports = { detect, install, BROWSERS };
+// After ODM is updated: refresh the copies made by install(), so browsers load the matching extension.
+function refresh({ resourcesDir, dataDir, version }) {
+  let updated = false;
+  for (const kind of ['chromium', 'firefox']) {
+    const src = path.join(resourcesDir, 'extension', kind), dst = path.join(dataDir, 'extension', kind);
+    try {
+      if (JSON.parse(fs.readFileSync(path.join(dst, 'manifest.json'), 'utf8')).version === version || !fs.existsSync(src)) continue;
+      copyDir(src, dst);
+      updated = true;
+    } catch {} // never installed from ODM
+  }
+  return updated;
+}
+
+module.exports = { detect, install, refresh, BROWSERS };

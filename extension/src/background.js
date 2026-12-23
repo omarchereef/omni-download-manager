@@ -17,18 +17,47 @@ function refreshIcon() {
 const PORTS = [6812, 6813, 6814, 6815, 6816];
 let port = null, alive = false, lastPing = 0;
 
-async function call(path, body, timeout = 60000) {
+// ODM only obeys extensions the user has approved: we make a secret token, ODM asks once, then we send it every time.
+let tokenP = null;
+function token() {
+  return (tokenP = tokenP || B.storage.local.get('odmToken').then(async (r) => {
+    if (r.odmToken) return r.odmToken;
+    const t = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    await B.storage.local.set({ odmToken: t });
+    return t;
+  }));
+}
+function browserName() {
+  const ua = navigator.userAgent;
+  return /Firefox\//.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Microsoft Edge' : /OPR\//.test(ua) ? 'Opera' : /Vivaldi/.test(ua) ? 'Vivaldi' : 'Chrome';
+}
+let pairP = null;
+function pair() {
+  return (pairP = pairP || (async () => {
+    const end = Date.now() + 120000;
+    while (Date.now() < end) {
+      const { status } = await call('/api/pair', { token: await token(), browser: browserName() });
+      if (status === 'allowed') return;
+      if (status === 'blocked') throw new Error('This browser was blocked in ODM. Restart ODM to be asked again.');
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    throw new Error('ODM is waiting for you to allow this browser');
+  })().finally(() => { pairP = null; }));
+}
+
+async function call(path, body, timeout = 60000, retried = false) {
+  const tk = await token();
   const tryPort = async (p) => {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), path === '/api/ping' ? 1500 : timeout);
     try {
       const r = await fetch(`http://127.0.0.1:${p}${path}`, {
         method: body ? 'POST' : 'GET', signal: ctl.signal,
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        headers: { 'X-ODM-Token': tk, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || 'ODM error ' + r.status);
+      if (!r.ok) throw Object.assign(new Error(j.error || 'ODM error ' + r.status), { status: r.status });
       return j;
     } finally { clearTimeout(t); }
   };
@@ -41,6 +70,7 @@ async function call(path, body, timeout = 60000) {
       return j;
     } catch (e) {
       err = e;
+      if (e.status === 401 && !retried) { port = p; await pair(); return call(path, body, timeout, true); }
       if (e.name !== 'AbortError' && !/Failed to fetch|NetworkError|fetch/i.test(e.message)) throw e; // app answered with an error
     }
   }

@@ -1,6 +1,6 @@
 // Omni Download Manager — Electron main process.
 const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeTheme, Notification,
-  clipboard, systemPreferences, powerSaveBlocker, nativeImage } = require('electron');
+  clipboard, systemPreferences, powerSaveBlocker, nativeImage, safeStorage } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -8,6 +8,7 @@ const { Manager } = require('./manager');
 const { Tools } = require('./tools');
 const { Scheduler } = require('./scheduler');
 const { startServer } = require('./server');
+const { Pairing } = require('./pairing');
 const { probe } = require('./net');
 const { probeMedia } = require('./media');
 const { CATEGORIES, categorize, LIBRARY, ICON_CHOICES, COLOR_CHOICES } = require('./categories');
@@ -53,6 +54,7 @@ const defaults = () => ({
   preventSleep: true,
   autoCheckUpdates: true,
   port: 6812,
+  pairedBrowsers: [],
   scheduler: { enabled: false, mode: 'daily', startTime: '02:00', stopEnabled: false, stopTime: '07:00', days: [0, 1, 2, 3, 4, 5, 6], date: '', afterDone: 'nothing' },
 });
 let settings = defaults();
@@ -79,7 +81,12 @@ function saveSettings() {
 
 // ---------- core ----------
 const tools = new Tools(path.join(DATA, 'tools'));
-const manager = new Manager({ dataDir: DATA, settings, tools, trash: (p) => shell.trashItem(p) });
+// cookies in the downloads list are encrypted with the Windows account's key
+const vault = {
+  seal: (text) => (app.isReady() && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text).toString('base64') : null),
+  open: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64')),
+};
+const manager = new Manager({ dataDir: DATA, settings, tools, vault, trash: (p) => shell.trashItem(p) });
 let win = null, tray = null, quitting = false, serverPort = null, psbId = null;
 
 const send = (ch, data) => {
@@ -184,13 +191,12 @@ async function describe(url, extra = {}) {
   const headers = {};
   if (extra.referrer) headers.Referer = extra.referrer;
   if (extra.userAgent) headers['User-Agent'] = extra.userAgent;
-  if (extra.cookies && extra.cookies.length) headers.Cookie = extra.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
   let info = { fileName: extra.fileName || '', size: extra.size || -1, mime: extra.mime || '', resumable: false };
   // Browser downloads and media formats come with their details already — don't touch the link
   // (some links, like WeTransfer's, only work once).
   if (!extra.noProbe) {
     try {
-      const p = await probe(url, headers);
+      const p = await probe(url, headers, extra.cookies);
       info = { fileName: extra.fileName || p.fileName, size: p.size, mime: p.mime, resumable: p.resumable };
     } catch (e) { info.probeError = e.message; }
   } else info.resumable = extra.resumable ?? null;
@@ -264,7 +270,22 @@ async function probeForExtension(b) {
   return p;
 }
 
+const pairing = new Pairing({
+  list: settings.pairedBrowsers, save: () => { saveSettings(); send('paired', pairedList()); },
+  ask: async ({ browser, origin }) => {
+    notify(`Connect ${browser} to ODM?`, 'Answer in the ODM window.'); // the question can open behind the browser
+    const { response } = await dialog.showMessageBox({
+      type: 'question', title: 'Omni Download Manager', noLink: true, buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1,
+      message: `Connect ${browser} to ODM?`,
+      detail: `The ODM extension wants to send downloads to this app. Choose Allow only if you have just installed or updated the ODM extension. You are asked once per browser.\n\nExtension: ${origin || 'unknown'}`,
+    });
+    return response === 0;
+  },
+});
+const pairedList = () => settings.pairedBrowsers.map(({ browser, added }) => ({ browser, added }));
+
 const api = {
+  '/api/pair': (b, req) => pairing.request(b, req.headers.origin || ''),
   '/api/ping': () => ({ app: 'ODM', version: app.getVersion(), engine: tools.status().ytdlp }),
   '/api/status': () => ({ active: manager.activeCount(), speed: manager.totalSpeed() }),
   '/api/open': () => { showWindow(); return { ok: true }; },
@@ -464,7 +485,8 @@ ipcMain.handle('choose-folder', async (_e, current) => {
 });
 ipcMain.handle('save-settings', (_e, s) => {
   const oldTheme = settings.theme;
-  Object.assign(settings, s);
+  const { pairedBrowsers: _p, ...rest } = s; // connected browsers are changed only by pairing
+  Object.assign(settings, rest);
   saveSettings();
   manager.applySettings();
   if (settings.theme !== oldTheme) nativeTheme.themeSource = settings.theme;
@@ -479,6 +501,8 @@ ipcMain.handle('tools-install', async (_e, which) => {
   return tools.status();
 });
 ipcMain.handle('browsers', () => browsers.detect());
+ipcMain.handle('paired', () => pairedList());
+ipcMain.handle('unpair-all', () => { pairing.clear(); return pairedList(); });
 // ---------- thumbnails (small cached JPGs; Windows uses the same thumbnails as File Explorer) ----------
 const THUMBS = path.join(DATA, 'thumbs');
 const thumbJobs = new Map();
@@ -556,12 +580,16 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') {
     systemPreferences.on('accent-color-changed', (_e, c) => send('accent', c));
   }
+  manager.save(); // rewrites lists of older versions with encrypted cookies
   createWindow();
   createTray();
+  if (browsers.refresh({ resourcesDir: RES, dataDir: DATA, version: app.getVersion() })) {
+    notify('Browser extension updated', 'Reload ODM on your browser’s extensions page (or restart the browser), then choose Allow.');
+  }
   setupClipboardWatch();
   setTimeout(autoCheck, 8000);
   setInterval(autoCheck, 60 * 60 * 1000);
-  const r = await startServer(settings.port || 6812, api);
+  const r = await startServer(settings.port || 6812, api, { allowed: (t) => pairing.allowed(t) });
   serverPort = r.port;
   send('port', serverPort);
 });

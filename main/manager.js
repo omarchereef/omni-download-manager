@@ -11,8 +11,10 @@ let seq = Date.now();
 const newId = () => (seq++).toString(36);
 
 class Manager extends EventEmitter {
-  constructor({ dataDir, settings, tools, trash }) {
+  constructor({ dataDir, settings, tools, trash, vault }) {
     super();
+    // vault: { seal(text) → string|null, open(string) → text } encrypts cookies on disk; without it they aren't saved
+    this.vault = vault || { seal: () => null, open: () => '' };
     // trash(path) → Promise; moves a file to the Recycle Bin (falls back to deleting)
     this.trash = trash || ((p) => fs.promises.rm(p, { force: true }));
     this.dataDir = dataDir;
@@ -38,24 +40,58 @@ class Manager extends EventEmitter {
       const arr = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       for (const it of arr) {
         if (['downloading', 'connecting', 'merging', 'queued'].includes(it.status)) it.status = 'paused';
+        this._importCookies(it);
         this.items.set(it.id, it);
       }
     } catch {}
   }
 
+  // Lists written by ODM 1.5.0 and older kept cookies as plain text, mixed into one header.
+  _importCookies(it) {
+    const old = it.headers && it.headers.Cookie;
+    if (!old) return;
+    delete it.headers.Cookie;
+    // image batches could hold cookies of several sites that can't be told apart any more → drop them
+    if (it.status === 'completed' || (it.category === 'image' && it.inQueue)) return;
+    let domain = '';
+    try { domain = new URL(it.url).hostname; } catch { return; }
+    it.cookies = old.split('; ').map((p) => { const i = p.indexOf('='); return { name: p.slice(0, i), value: p.slice(i + 1), domain, hostOnly: true, path: '/' }; });
+  }
+
+  // What is written to disk for one item: cookies only in encrypted form
+  _record(it) {
+    const { cookies, ...c } = it;
+    if (cookies && cookies.length) {
+      if (it.cookies !== it._sealedFrom) {
+        let sealed = null;
+        try { sealed = this.vault.seal(JSON.stringify(cookies)); } catch {}
+        Object.defineProperty(it, '_sealedFrom', { value: cookies, writable: true, configurable: true, enumerable: false });
+        it.cookiesSealed = sealed || undefined;
+      }
+      c.cookiesSealed = it.cookiesSealed;
+    }
+    const t = this.tasks.get(it.id);
+    if (t) c.downloaded = t.downloaded;
+    if (c.segments) c.segments = c.segments.map(({ start, end, pos }) => ({ start, end, pos }));
+    return c;
+  }
+
+  _openCookies(it) {
+    if (it.cookies || !it.cookiesSealed) return;
+    try { it.cookies = JSON.parse(this.vault.open(it.cookiesSealed)); } catch { it.cookies = []; }
+  }
+
+  _write() {
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify([...this.items.values()].map((it) => this._record(it))));
+    fs.renameSync(tmp, this.file);
+  }
+
   save() {
     clearTimeout(this._saveDebounce);
     this._saveDebounce = setTimeout(() => {
-      const arr = [...this.items.values()].map((it) => {
-        const t = this.tasks.get(it.id);
-        const c = { ...it, downloaded: t ? t.downloaded : it.downloaded };
-        if (c.segments) c.segments = c.segments.map(({ start, end, pos }) => ({ start, end, pos }));
-        return c;
-      });
-      fs.mkdirSync(this.dataDir, { recursive: true });
-      const tmp = this.file + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(arr));
-      fs.renameSync(tmp, this.file);
+      this._write();
     }, 400);
   }
 
@@ -87,9 +123,6 @@ class Manager extends EventEmitter {
     const savePath = uniquePath(path.join(dir, fileName), this.takenPaths());
     fileName = path.basename(savePath);
     const headers = { ...(o.headers || {}) };
-    if (kind === 'http' && o.cookies && o.cookies.length && !headers.Cookie) {
-      headers.Cookie = o.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-    }
     if (o.userAgent) headers['User-Agent'] = o.userAgent;
     const it = {
       id, kind, url: o.url, finalUrl: null, fileName, savePath, dir, category,
@@ -97,13 +130,13 @@ class Manager extends EventEmitter {
       created: Date.now(), completedAt: 0, resumable: false, probed: false, segments: [],
       referrer: o.referrer || '', headers, pageUrl: o.pageUrl || '', description: o.description || '',
       inQueue: !!o.queue, userNamed: !!o.fileName, userDir: !!o.dir,
-      thumbnail: o.thumbnail || '', mime: o.mime || '', startedAt: 0, activeMs: 0,
+      thumbnail: o.thumbnail || '', mime: o.mime || '', startedAt: 0, activeMs: 0, cookies: o.cookies || [],
     };
     if (kind === 'media') {
       Object.assign(it, {
         formatId: o.formatId, convert: o.convert || '', ext: o.ext || 'mp4', height: o.height || 0, audioOnly: o.kindHint === 'audio' && !o.convert,
         section: o.section && o.section.end > o.section.start ? { start: +o.section.start, end: +o.section.end } : null, preciseCut: o.preciseCut !== false,
-        stem: path.basename(fileName, path.extname(fileName)), cookies: o.cookies || [],
+        stem: path.basename(fileName, path.extname(fileName)),
         userAgent: o.userAgent || '', sizeFixed: false,
       });
     }
@@ -135,6 +168,7 @@ class Manager extends EventEmitter {
   start(id) {
     const it = this.items.get(id);
     if (!it || it.status === 'completed' || this.tasks.has(id)) return;
+    this._openCookies(it);
     const task = it.kind === 'media'
       ? new MediaTask(it, { tools: this.tools, connections: this.settings.connections, limitBps: (this.settings.speedLimitKB || 0) * 1024 })
       : new HttpTask(it, { connections: this.settings.connections, retries: this.settings.retries, limiter: this.limiter });
@@ -343,12 +377,7 @@ class Manager extends EventEmitter {
     clearInterval(this._progTimer);
     clearInterval(this._saveTimer);
     clearTimeout(this._saveDebounce);
-    const arr = [...this.items.values()].map((it) => {
-      const c = { ...it };
-      if (c.segments) c.segments = c.segments.map(({ start, end, pos }) => ({ start, end, pos }));
-      return c;
-    });
-    try { fs.writeFileSync(this.file, JSON.stringify(arr)); } catch {}
+    try { this._write(); } catch {}
   }
 }
 

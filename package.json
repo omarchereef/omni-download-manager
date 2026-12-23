@@ -1,13 +1,14 @@
 {
   "name": "omni-download-manager",
   "productName": "Omni Download Manager",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Fast multi-connection download manager with a Windows 11 design, smart folders, scheduler and browser extension.",
   "main": "main/main.js",
   "author": "Omar Chereef",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/*.test.js",
     "icons": "node build/icons.js",
     "ext": "node build/extension.js",
     "dist:win": "node build/extension.js && node build/package-win.js",

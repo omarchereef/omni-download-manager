@@ -48,16 +48,32 @@ class HttpTask extends EventEmitter {
     return h;
   }
 
+  _request(url, headers) { return request(url, { headers, cookies: this.item.cookies }); }
+
+  // True when the file on the server is not the one we started downloading.
+  // Some servers give a different ETag on each mirror, so the date must differ too (when both are known).
+  _changed(h) {
+    const it = this.item;
+    const total = /\/(\d+)\s*$/.exec(h['content-range'] || '');
+    if (total && it.size > 0 && +total[1] !== it.size) return true;
+    if (this.restarted) return false;
+    const etag = h.etag || '', modified = h['last-modified'] || '';
+    const etagDiffers = !!(it.etag && etag && it.etag !== etag);
+    const bothDates = !!(it.lastModified && modified);
+    if (bothDates) return it.lastModified !== modified && (etagDiffers || !it.etag || !etag);
+    return etagDiffers;
+  }
+
   // Opens the first connection. This request IS the download (no separate test request),
   // so links that only work once (WeTransfer, some cloud drives) are not wasted.
   async _openFirst() {
     const it = this.item;
     const url = it.finalUrl || it.url;
-    let { res, url: finalUrl } = await request(url, { headers: { ...this.headers(), Range: 'bytes=0-' } });
+    let { res, url: finalUrl } = await this._request(url, { ...this.headers(), Range: 'bytes=0-' });
     if (res.statusCode >= 400 && res.statusCode !== 416) {
       // some servers refuse Range on the first request → try a plain GET
       res.resume();
-      ({ res, url: finalUrl } = await request(url, { headers: this.headers() }));
+      ({ res, url: finalUrl } = await this._request(url, this.headers()));
     }
     if (res.statusCode >= 400) {
       res.resume();
@@ -74,6 +90,8 @@ class HttpTask extends EventEmitter {
     it.size = size;
     it.resumable = resumable && size > 0;
     it.mime = it.mime || String(h['content-type'] || '').split(';')[0].trim();
+    it.etag = h.etag || '';
+    it.lastModified = h['last-modified'] || '';
     it.probed = true;
     const { fileNameFrom, parseContentDisposition } = require('./net');
     this.emit('probed', { finalUrl, size, resumable, mime: it.mime, fileName: fileNameFrom(finalUrl, h), fromHeader: !!parseContentDisposition(h['content-disposition']) });
@@ -85,13 +103,28 @@ class HttpTask extends EventEmitter {
     this.running = true;
     this.aborted = false;
     this.noExtra = false;
+    this.restarted = false;
     const it = this.item;
     it.error = '';
     it.status = 'connecting';
     this.emit('update');
+    try {
+      while (await this._attempt() === 'restart' && !this.aborted);
+    } finally {
+      this.running = false;
+      clearInterval(this.timer);
+      this.speed = 0;
+      if (this.fh) { await this.fh.close().catch(() => {}); this.fh = null; }
+      this.emit('stopped');
+    }
+  }
+
+  async _attempt() {
+    const it = this.item;
     let first = null;
     try {
       const resuming = it.probed && it.resumable && it.size > 0 && it.segments && it.segments.length && fs.existsSync(it.savePath + '.odmpart');
+      this.resumed = !!resuming;
       if (!resuming) first = await this._openFirst();
       if (this.aborted) { if (first) first.destroy(); return; }
       await fsp.mkdir(path.dirname(it.savePath), { recursive: true });
@@ -122,19 +155,22 @@ class HttpTask extends EventEmitter {
       if (this.aborted) return;
       await this._finish();
     } catch (e) {
-      if (first) { try { first.destroy(); } catch {} }
+      if (first) { try { first.destroy(); } catch {} first = null; }
+      if (!this.aborted && e.changed && !this.restarted) {
+        // never mix two versions of a file: throw away the old part and start from zero, once
+        this.restarted = true;
+        clearInterval(this.timer);
+        if (this.fh) { await this.fh.close().catch(() => {}); this.fh = null; }
+        Object.assign(it, { segments: [], downloaded: 0, probed: false, finalUrl: null, size: -1, status: 'connecting' });
+        this.emit('update');
+        return 'restart';
+      }
       if (!this.aborted) {
         it.status = 'error';
         it.error = e.message || String(e);
         this.emit('update');
         this.emit('error', e);
       }
-    } finally {
-      this.running = false;
-      clearInterval(this.timer);
-      this.speed = 0;
-      if (this.fh) { await this.fh.close().catch(() => {}); this.fh = null; }
-      this.emit('stopped');
     }
   }
 
@@ -155,7 +191,7 @@ class HttpTask extends EventEmitter {
   async _single(first) {
     const it = this.item;
     let res = first;
-    if (!res) ({ res } = await request(it.finalUrl || it.url, { headers: this.headers() }));
+    if (!res) ({ res } = await this._request(it.finalUrl || it.url, this.headers()));
     this.workers.add(res);
     if (res.statusCode >= 400) throw new Error(`Server replied ${res.statusCode}`);
     let pos = 0;
@@ -245,9 +281,8 @@ class HttpTask extends EventEmitter {
           let res;
           if (firstRes) { res = firstRes; firstRes = null; seg.reqEnd = Infinity; }
           else {
-            ({ res } = await request(this.item.finalUrl || this.item.url, {
-              headers: { ...this.headers(), Range: `bytes=${seg.pos}-${seg.end}` },
-            }));
+            ({ res } = await this._request(this.item.finalUrl || this.item.url,
+              { ...this.headers(), Range: `bytes=${seg.pos}-${seg.end}` }));
             seg.reqEnd = seg.end;
           }
           if (this.aborted) { res.destroy(); return; }
@@ -260,6 +295,10 @@ class HttpTask extends EventEmitter {
               continue;
             }
             throw Object.assign(new Error(`Server replied ${res.statusCode}`), { fatal: true });
+          }
+          if (res.statusCode === 206 ? this._changed(res.headers) : (this.resumed && [200, 416].includes(res.statusCode))) {
+            res.destroy();
+            throw Object.assign(new Error('The file changed on the server'), { changed: true });
           }
           if (res.statusCode !== 206) {
             res.resume();
@@ -281,7 +320,7 @@ class HttpTask extends EventEmitter {
           res.destroy();
         } catch (e) {
           if (this.aborted) return;
-          if (e.fatal || ++attempt > (this.opts.retries ?? 8)) throw e;
+          if (e.fatal || e.changed || ++attempt > (this.opts.retries ?? 8)) throw e;
           await sleep(Math.min(15000, 1000 * attempt * attempt));
         }
       }

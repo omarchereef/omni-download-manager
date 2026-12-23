@@ -13,21 +13,10 @@ const EXT_BY_TYPE = {
 };
 const decodeEnt = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
-function cookieHeader(cookies, url) {
-  let host;
-  try { host = new URL(url).hostname; } catch { return ''; }
-  return (cookies || []).filter((c) => {
-    const d = (c.domain || '').replace(/^\./, '');
-    return host === d || (!c.hostOnly && host.endsWith('.' + d));
-  }).map((c) => `${c.name}=${c.value}`).join('; ');
-}
-
 async function fetchBuffer(url, { referer, cookies, userAgent }) {
   const headers = { Referer: referer };
-  const ck = cookieHeader(cookies, url);
-  if (ck) headers.Cookie = ck;
   if (userAgent) headers['User-Agent'] = userAgent;
-  const { res } = await request(url, { headers, timeout: 20000 });
+  const { res } = await request(url, { headers, cookies, timeout: 20000 });
   if (res.statusCode >= 400) { res.resume(); throw new Error('HTTP ' + res.statusCode); }
   const chunks = []; let n = 0;
   for await (const c of res) { n += c.length; if (n > MAX_SIZE) { res.destroy(); throw new Error('too large'); } chunks.push(c); }

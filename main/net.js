@@ -12,8 +12,22 @@ const agents = {
 const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+// The Cookie header a browser would send to this URL: only cookies of the same site, path and security level.
+function cookieHeader(cookies, url) {
+  let u;
+  try { u = new URL(url); } catch { return ''; }
+  return (cookies || []).filter((c) => {
+    const d = String(c.domain || '').replace(/^\./, '').toLowerCase();
+    if (!d || !(u.hostname === d || (!c.hostOnly && u.hostname.endsWith('.' + d)))) return false;
+    if (c.secure && u.protocol !== 'https:') return false;
+    const p = c.path || '/';
+    return u.pathname === p || u.pathname.startsWith(p.endsWith('/') ? p : p + '/');
+  }).map((c) => `${c.name}=${c.value}`).join('; ');
+}
+
 // Performs a request and follows redirects. Resolves with { res, url } (res is a readable stream).
-function request(url, { headers = {}, method = 'GET', timeout = 30000, maxRedirects = 10 } = {}) {
+// Cookies are chosen again for every address, so a redirect to another site never receives them.
+function request(url, { headers = {}, cookies = [], method = 'GET', timeout = 30000, maxRedirects = 10 } = {}) {
   return new Promise((resolve, reject) => {
     let redirects = 0;
     const go = (u) => {
@@ -22,6 +36,8 @@ function request(url, { headers = {}, method = 'GET', timeout = 30000, maxRedire
       const mod = parsed.protocol === 'http:' ? http : parsed.protocol === 'https:' ? https : null;
       if (!mod) return reject(new Error('Unsupported protocol ' + parsed.protocol));
       const h = { 'User-Agent': DEFAULT_UA, Accept: '*/*', 'Accept-Encoding': 'identity', ...headers };
+      const ck = cookieHeader(cookies, u);
+      if (ck) h.Cookie = ck;
       const req = mod.request(u, { method, headers: h, agent: agents[parsed.protocol.slice(0, -1)] }, (res) => {
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
           res.resume();
@@ -97,8 +113,8 @@ function uniquePath(p, extraTaken = new Set()) {
 }
 
 // Probe: size, resumability, final url, file name.
-async function probe(url, headers = {}) {
-  const { res, url: finalUrl } = await request(url, { headers: { ...headers, Range: 'bytes=0-0' }, timeout: 20000 });
+async function probe(url, headers = {}, cookies = []) {
+  const { res, url: finalUrl } = await request(url, { headers: { ...headers, Range: 'bytes=0-0' }, cookies, timeout: 20000 });
   res.resume();
   res.destroy();
   if (res.statusCode >= 400) {
@@ -123,4 +139,4 @@ async function probe(url, headers = {}) {
   };
 }
 
-module.exports = { request, probe, fileNameFrom, sanitizeFileName, uniquePath, DEFAULT_UA, parseContentDisposition };
+module.exports = { request, probe, cookieHeader, fileNameFrom, sanitizeFileName, uniquePath, DEFAULT_UA, parseContentDisposition };
