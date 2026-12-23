@@ -20,7 +20,11 @@ mod win {
                 Gdi::ClientToScreen,
             },
             System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject},
-            UI::WindowsAndMessaging::{GetClientRect, SW_RESTORE, SetForegroundWindow, ShowWindow},
+            UI::WindowsAndMessaging::{
+                GWL_STYLE, GetClientRect, GetWindowLongPtrW, SW_RESTORE, SWP_FRAMECHANGED,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
+                SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_CAPTION,
+            },
         },
         core::{BOOL, HSTRING},
     };
@@ -74,10 +78,26 @@ mod win {
         };
     }
 
-    /// Windows draws Mica only where the window's frame reaches: that has to be everywhere.
+    /// Which way of asking for Mica a test wants to see.
+    pub fn test_look() -> Option<String> {
+        std::env::var("ODM_TEST_LOOK").ok()
+    }
+
+    /// Windows draws Mica only behind windows that have a title bar of its own kind, and only where the frame
+    /// reaches. GPUI hides that title bar, but leaves its style out as well.
     pub fn prepare_mica(window: &Window) {
-        let look = std::env::var("ODM_TEST_LOOK").unwrap_or_default();
-        if let (Some(h), true) = (hwnd(window), look != "plain") {
+        let look = test_look().unwrap_or_default();
+        let Some(h) = hwnd(window) else { return };
+        if look != "frame" {
+            let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+            // SAFETY: takes no pointers
+            unsafe {
+                let style = GetWindowLongPtrW(h, GWL_STYLE);
+                SetWindowLongPtrW(h, GWL_STYLE, style | WS_CAPTION.0 as isize);
+                let _ = SetWindowPos(h, None, 0, 0, 0, 0, flags);
+            }
+        }
+        if look != "caption" {
             platform::extend_frame(h.0, look == "top");
         }
     }
@@ -102,7 +122,7 @@ mod win {
                 return true;
             }
             at.x = size.right / 3;
-            at.y = 6;
+            at.y = 3; // above the search box
             let _ = ClientToScreen(h, &mut at);
         }
         platform::screen_colour(at.x, at.y).is_none_or(|rgb| {
@@ -181,6 +201,9 @@ mod other {
     pub fn set_dark(_: &Window, _: bool) {}
     pub fn bring_to_front(window: &Window) {
         window.activate_window();
+    }
+    pub fn test_look() -> Option<String> {
+        None
     }
     pub fn prepare_mica(_: &Window) {}
     pub fn has_mica(_: &Window, _: bool) -> bool {

@@ -143,6 +143,7 @@ pub struct MainWindow {
     theme: Theme,
     /// Windows draws its tinted Mica behind the window
     mica: bool,
+    mica_checked: bool,
     items: HashMap<String, View>,
     shown: Vec<String>,
     counts: HashMap<String, usize>,
@@ -176,7 +177,10 @@ impl MainWindow {
                     this.arrange(cx);
                 }
             }),
-            cx.observe_window_activation(window, |this, window, cx| this.look(window, cx)),
+            cx.observe_window_activation(window, |this, window, cx| {
+                this.look(window, cx);
+                this.check_mica(window, cx);
+            }),
             cx.observe_window_appearance(window, |this, window, cx| this.look(window, cx)),
         ];
         let settings = core.settings.clone();
@@ -191,6 +195,7 @@ impl MainWindow {
             core,
             theme: Theme::new(false, ""),
             mica: platform::is_win11(),
+            mica_checked: false,
             items: HashMap::new(),
             shown: vec![],
             counts: HashMap::new(),
@@ -216,23 +221,31 @@ impl MainWindow {
         }
         this.look(window, cx);
         this.reload(cx);
-        // once Windows has drawn the window, it shows whether there is Mica
-        if this.mica {
-            cx.spawn_in(window, async move |this, cx| {
-                cx.background_executor()
-                    .timer(Duration::from_millis(400))
-                    .await;
-                let _ = this.update_in(cx, |this, window, cx| {
-                    if window.is_window_active() && !native::has_mica(window, this.theme.dark) {
-                        this.mica = false;
-                        window.set_background_appearance(WindowBackgroundAppearance::Opaque);
-                        cx.notify();
-                    }
-                });
-            })
-            .detach();
-        }
         this
+    }
+
+    /// Once Windows has drawn the window in front of the others, it shows whether there is Mica.
+    fn check_mica(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.mica || self.mica_checked || native::test_look().is_some() {
+            return;
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(400))
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.mica_checked || !window.is_window_active() {
+                    return;
+                }
+                this.mica_checked = true;
+                if !native::has_mica(window, this.theme.dark) {
+                    this.mica = false;
+                    window.set_background_appearance(WindowBackgroundAppearance::Opaque);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// Takes over the theme and accent colour of ODM's options and Windows.

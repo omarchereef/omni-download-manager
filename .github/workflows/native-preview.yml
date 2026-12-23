@@ -49,7 +49,7 @@ jobs:
           compare.exe "%P%\Omni Download Manager Beta\ODM-Beta.exe" "%APPDATA%\ODM Beta" beta1 shots
           compare.exe "%P%\Omni Download Manager\ODM.exe" "%APPDATA%\ODM" released shots
           compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" native-dark shots dark
-          for %%L in (plain top) do (
+          for %%L in (both caption top frame) do (
             set ODM_TEST_LOOK=%%L
             compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" look-%%L shots light picture
             compare.exe target\release\ODM-Preview.exe "%APPDATA%\ODM Preview" look-%%L-dark shots dark picture
