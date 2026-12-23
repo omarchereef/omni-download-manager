@@ -63,6 +63,7 @@ static class Compare {
   static List<double> Changes(Rectangle r, int ms, Action act) {
     var seen = new List<double>();
     long last = Hash(r);
+    if (name == "tour") File.Delete(Path.Combine(a[1], "view.json")); // it offers the media engine again
     var clock = Stopwatch.StartNew();
     act();
     while (clock.ElapsedMilliseconds < ms) {
