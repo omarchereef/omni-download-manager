@@ -1,0 +1,35 @@
+# Compares how fast the windows of the released ODM and of a test build answer, on the same machine.
+name: Speed comparison
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['test/e2e/speed.js', '.github/workflows/rust-speed.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  speed:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install both
+        run: |
+          npm install --no-save --ignore-scripts --no-package-lock --prefix $env:TEMP\pw playwright@1
+          gh release download --pattern "ODM-Setup-x64.exe" --dir real
+          $run = gh run list --workflow rust-test-build.yml --branch $env:GITHUB_REF_NAME --status success --limit 1 --json databaseId --jq ".[0].databaseId"
+          gh run download $run --name ODM-Beta --dir beta
+          foreach ($f in Get-ChildItem real, beta -Filter *.exe) { Start-Process $f.FullName /S -Wait }
+          Start-Sleep 5
+          taskkill /IM ODM.exe /T /F; taskkill /IM ODM-Beta.exe /T /F
+          exit 0
+      - name: Measure
+        run: |
+          $env:NODE_PATH = "$env:TEMP\pw\node_modules"
+          foreach ($round in 1, 2) {
+            node test/e2e/speed.js "$env:LOCALAPPDATA\Programs\Omni Download Manager\ODM.exe" "$env:APPDATA\ODM"
+            node test/e2e/speed.js "$env:LOCALAPPDATA\Programs\Omni Download Manager Beta\ODM-Beta.exe" "$env:APPDATA\ODM Beta"
+          }
