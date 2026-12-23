@@ -63,7 +63,6 @@ static class Compare {
   static List<double> Changes(Rectangle r, int ms, Action act) {
     var seen = new List<double>();
     long last = Hash(r);
-    if (name == "tour") File.Delete(Path.Combine(a[1], "view.json")); // it offers the media engine again
     var clock = Stopwatch.StartNew();
     act();
     while (clock.ElapsedMilliseconds < ms) {
@@ -103,6 +102,7 @@ static class Compare {
       i, i % 3 == 1 ? "\u0635\u0648\u0631 \u0627\u0644\u0631\u062d\u0644\u0629 " + i + ".zip" : "file-" + i + ".zip", 1000000 + i * 7777, 1000000000000 + i * 60000L));
     File.WriteAllText(Path.Combine(a[1], "downloads.json"), "[" + string.Join(",", list) + "]");
     File.WriteAllText(Path.Combine(a[1], "settings.json"), "{\"downloadRoot\":\"C:\\\\x\",\"theme\":\"" + (a.Length > 4 ? a[4] : "light") + "\",\"autoCheckUpdates\":false}");
+    if (name == "tour") File.Delete(Path.Combine(a[1], "view.json")); // it offers the media engine again
     var clock = Stopwatch.StartNew();
     Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
     while (Window() == IntPtr.Zero && clock.ElapsedMilliseconds < 30000) Thread.Sleep(10);
