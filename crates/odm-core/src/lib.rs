@@ -18,6 +18,7 @@ mod server;
 mod settings;
 mod tools;
 mod updater;
+mod vault;
 
 pub use api::{App, AppConfig, Described, Host};
 pub use browsers::{
@@ -37,3 +38,4 @@ pub use server::serve;
 pub use settings::{Schedule, Settings, SettingsStore};
 pub use tools::Tools;
 pub use updater::Updater;
+pub use vault::AccountVault;

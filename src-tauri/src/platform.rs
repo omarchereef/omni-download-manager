@@ -1,8 +1,6 @@
 //! What only Windows can do. On other systems (used for development) most of it does nothing.
 use std::path::Path;
 
-use odm_core::Vault;
-
 pub fn read_clipboard() -> String {
     arboard::Clipboard::new()
         .and_then(|mut c| c.get_text())
@@ -39,23 +37,18 @@ pub use win::*;
 #[cfg(windows)]
 mod win {
     use std::{
-        ffi::c_void,
         os::windows::{ffi::OsStrExt, process::CommandExt},
         path::{Path, PathBuf},
         sync::{LazyLock, OnceLock, mpsc},
     };
 
-    use base64::{Engine, prelude::BASE64_STANDARD};
     use tauri_winrt_notification::{IconCrop, Toast};
     use windows::{
         Win32::{
-            Foundation::{HLOCAL, LocalFree, SIZE},
+            Foundation::SIZE,
             Graphics::Gdi::{
                 BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
                 DeleteDC, DeleteObject, GetDIBits, GetObjectW, HBITMAP,
-            },
-            Security::Cryptography::{
-                CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
             },
             System::{
                 Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
@@ -67,9 +60,10 @@ mod win {
         },
         core::PCWSTR,
     };
-    use winreg::{RegKey, enums::HKEY_CURRENT_USER, enums::HKEY_LOCAL_MACHINE};
+    use winreg::{
+        RegKey, enums::HKEY_CURRENT_USER, enums::HKEY_LOCAL_MACHINE, enums::KEY_SET_VALUE,
+    };
 
-    use super::Vault;
     use crate::channel::{ID, NAME, SHORT};
 
     fn user_key(path: &str) -> Option<RegKey> {
@@ -117,6 +111,17 @@ mod win {
         }
     }
 
+    /// ODM 1.x registered itself under another name: the entry becomes ours.
+    pub fn take_over_autostart() {
+        if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+            KEY_SET_VALUE,
+        ) && key.delete_value("electron.app.ODM").is_ok()
+        {
+            let _ = start_with_windows(true);
+        }
+    }
+
     // ---------- notifications ----------
     static ICON: OnceLock<PathBuf> = OnceLock::new();
 
@@ -146,40 +151,6 @@ mod win {
         }
         if let Err(e) = t.show() {
             eprintln!("notification: {e}");
-        }
-    }
-
-    // ---------- secrets ----------
-    /// Encrypted with the Windows account's key (DPAPI): another account or PC can't read it.
-    pub struct AccountVault;
-
-    fn crypt(data: &[u8], protect: bool) -> Option<Vec<u8>> {
-        let input = CRYPT_INTEGER_BLOB {
-            cbData: data.len().try_into().ok()?,
-            pbData: data.as_ptr().cast_mut(),
-        };
-        let mut out = CRYPT_INTEGER_BLOB::default();
-        // SAFETY: `input` points to `data`, which outlives the call; Windows allocates `out`, which is copied and
-        // then freed as the documentation asks.
-        unsafe {
-            let flags = CRYPTPROTECT_UI_FORBIDDEN;
-            if protect {
-                CryptProtectData(&input, None, None, None, None, flags, &mut out).ok()?;
-            } else {
-                CryptUnprotectData(&input, None, None, None, None, flags, &mut out).ok()?;
-            }
-            let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-            LocalFree(Some(HLOCAL(out.pbData.cast::<c_void>())));
-            Some(bytes)
-        }
-    }
-
-    impl Vault for AccountVault {
-        fn seal(&self, text: &str) -> Option<String> {
-            Some(BASE64_STANDARD.encode(crypt(text.as_bytes(), true)?))
-        }
-        fn open(&self, sealed: &str) -> Option<String> {
-            String::from_utf8(crypt(&BASE64_STANDARD.decode(sealed).ok()?, false)?).ok()
         }
     }
 
@@ -302,8 +273,6 @@ pub use other::*;
 mod other {
     use std::path::Path;
 
-    use super::Vault;
-
     pub fn is_win11() -> bool {
         false
     }
@@ -328,14 +297,5 @@ mod other {
         Err("Automatic install works on Windows only".into())
     }
 
-    /// Cookies are not saved here.
-    pub struct AccountVault;
-    impl Vault for AccountVault {
-        fn seal(&self, _: &str) -> Option<String> {
-            None
-        }
-        fn open(&self, _: &str) -> Option<String> {
-            None
-        }
-    }
+    pub fn take_over_autostart() {}
 }

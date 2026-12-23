@@ -11,8 +11,8 @@ use std::{
 };
 
 use odm_core::{
-    App, AppConfig, Described, Event, Host, Manager, NewDownload, Paired, Scheduler, SettingsStore,
-    Tools, Updater, ext_of, refresh_extension, serve,
+    AccountVault, App, AppConfig, Described, Event, Host, Manager, NewDownload, Paired, Scheduler,
+    SettingsStore, Tools, Updater, ext_of, refresh_extension, serve,
 };
 use serde_json::{Value, json};
 use tauri::{
@@ -129,6 +129,9 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
     let imported = copy_from_real_odm(&data);
     fs::create_dir_all(&data).map_err(|e| format!("{}: {e}", data.display()))?;
     platform::prepare_notifications(&data);
+    if !channel::BETA {
+        platform::take_over_autostart();
+    }
 
     let downloads = dirs::download_dir()
         .or_else(dirs::home_dir)
@@ -140,7 +143,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         &data,
         settings.clone(),
         tools.clone(),
-        Box::new(platform::AccountVault),
+        Box::new(AccountVault::new(&data)),
         Box::new(|p| trash::delete(p).map_err(|e| e.to_string())),
         Box::new(move |e| on_event(&handle, e)),
     );

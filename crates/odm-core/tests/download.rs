@@ -24,6 +24,7 @@ struct Config {
     ranges: bool,
     /// answer 403 after this many requests
     max_requests: usize,
+    refuse_after: Duration,
     /// cut every connection after this many bytes
     cut_after: usize,
     delay: Duration,
@@ -56,6 +57,7 @@ impl Server {
             modified: "Mon, 01 Dec 2025 10:00:00 GMT",
             ranges: true,
             max_requests: usize::MAX,
+            refuse_after: Duration::ZERO,
             cut_after: usize::MAX,
             delay: Duration::from_millis(4),
         };
@@ -111,6 +113,7 @@ impl Server {
             return write.write_all(to.as_bytes()).await;
         }
         if count > c.max_requests {
+            sleep(c.refuse_after).await;
             return write
                 .write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
                 .await;
@@ -266,6 +269,16 @@ async fn a_replaced_file_starts_again_from_zero() {
 async fn links_that_work_once_still_complete() {
     let server = Server::start(6_000_000).await;
     server.set(|c| c.max_requests = 1);
+    assert_completes(&server, &server.job("/file"), false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_extra_connection_refused_late_costs_nothing() {
+    let server = Server::start(6_000_000).await;
+    server.set(|c| {
+        c.max_requests = 1;
+        c.refuse_after = Duration::from_millis(1500);
+    });
     assert_completes(&server, &server.job("/file"), false).await;
 }
 

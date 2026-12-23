@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     Cookie, Error, HeaderMap, Item, Job, Kind, Limiter, NewDownload, OnServer, Outcome, Progress,
     ServerInfo, SettingsStore, Status, Tools, Url, View, categorize, download,
-    engine::suffixed,
+    engine::{OldState, adopt, suffixed},
     ext_of, file_name_from_url, free_path, from_js,
     media::{self, MediaEvent},
     now_ms, sanitize_file_name,
@@ -226,11 +226,18 @@ impl Manager {
         let saved: Vec<Value> = read_json(&file).unwrap_or_default();
         let mut items = IndexMap::new();
         for value in saved {
+            let old = from_js::<OldState>(value.clone());
             let Ok(mut it) = from_js::<Item>(value) else {
                 continue;
             };
             if !matches!(it.status, Status::Completed | Status::Error) {
                 it.status = Status::Paused;
+            }
+            if let Ok(old) = old
+                && it.kind == Kind::Http
+                && it.status != Status::Completed
+            {
+                let _ = adopt(&it.save_path, &it.url, old);
             }
             import_plain_cookies(&mut it);
             if !it.cookies.is_empty() {

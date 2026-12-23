@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     fs::File,
     io,
     path::{Path, PathBuf},
@@ -230,6 +231,48 @@ impl State {
     }
 }
 
+/// ODM 1.x kept the state of a partial file in its list. Writes it where this engine looks for it. Whatever looks
+/// wrong is left alone: that download starts again from zero.
+pub(crate) fn adopt(dest: &Path, url: &str, old: OldState) -> Option<()> {
+    let part = suffixed(dest, ".odmpart");
+    let state_file = suffixed(dest, ".odmstate");
+    if state_file.exists() || old.size == 0 || std::fs::metadata(&part).ok()?.len() != old.size {
+        return None;
+    }
+    let mut next = 0;
+    for s in &old.segments {
+        if s.start != next || s.pos < s.start || s.end < s.start || s.pos > s.end + 1 {
+            return None;
+        }
+        next = s.end + 1;
+    }
+    let url = Url::parse(url).ok()?;
+    let state = State {
+        final_url: Url::parse(&old.final_url).unwrap_or_else(|_| url.clone()),
+        url,
+        size: old.size,
+        etag: Some(old.etag).filter(|s| !s.is_empty()),
+        last_modified: Some(old.last_modified).filter(|s| !s.is_empty()),
+        segments: old.segments,
+    };
+    (next == state.size).then_some(())?;
+    std::fs::write(state_file, serde_json::to_vec(&state).ok()?).ok()
+}
+
+/// The fields of a line in ODM 1.x's list that describe its partial file.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OldState {
+    size: u64,
+    #[serde(default)]
+    final_url: String,
+    #[serde(default)]
+    etag: String,
+    #[serde(default)]
+    last_modified: String,
+    segments: Vec<Part>,
+}
+
 struct Run {
     job: Job,
     client: Client,
@@ -238,6 +281,8 @@ struct Run {
     progress: Arc<Progress>,
     resumed: bool,
     size_only: bool,
+    /// Parts just split off, whose connection the server has not accepted or refused yet.
+    unanswered: Mutex<HashSet<u64>>,
 }
 
 /// Downloads `job`, continuing an earlier part when there is one. Cancel `stop` to pause.
@@ -325,6 +370,7 @@ async fn attempt(
         progress: progress.clone(),
         resumed,
         size_only: restarted,
+        unanswered: Mutex::default(),
     });
     run.show();
     progress.started.store(true, Relaxed);
@@ -510,7 +556,33 @@ impl Run {
             busy: true,
         });
         s.segments.sort_by_key(|s| s.start);
+        self.unanswered().insert(start);
         Some(start)
+    }
+
+    fn unanswered(&self) -> MutexGuard<'_, HashSet<u64>> {
+        self.unanswered.lock().expect("no panics while locked")
+    }
+
+    /// Some links work only once. So a connection that reached the end of its part stays open until the part after
+    /// it is accepted by the server: if it is refused, this connection goes on with it. True = the part has grown.
+    async fn grows(&self, start: u64) -> bool {
+        for _ in 0..500 {
+            {
+                let s = self.state();
+                let Some(seg) = s.segments.iter().find(|x| x.start == start) else {
+                    return false;
+                };
+                if !seg.done() {
+                    return true;
+                }
+                if !self.unanswered().contains(&(seg.end + 1)) {
+                    return false;
+                }
+            }
+            sleep(Duration::from_millis(10)).await;
+        }
+        false
     }
 
     /// Returns a refused, untouched part to the one before it, whose connection may still cover it.
@@ -523,6 +595,7 @@ impl Run {
         else {
             return false;
         };
+        self.unanswered().remove(&start);
         s.segments[i].busy = false;
         if i == 0 || !s.segments[i - 1].busy {
             return false;
@@ -615,7 +688,7 @@ impl Run {
             if chunk.is_empty() {
                 return Ok(());
             }
-            let pos = {
+            let (pos, beyond) = {
                 let s = self.state();
                 let seg = s
                     .segments
@@ -623,23 +696,27 @@ impl Run {
                     .find(|x| x.start == start)
                     .expect("parts in use are not removed");
                 // the end moves when another connection takes over half of this part
-                chunk.truncate((seg.end + 1 - seg.pos).min(chunk.len() as u64) as usize);
-                seg.pos
+                let len = (seg.end + 1 - seg.pos).min(chunk.len() as u64);
+                (seg.pos, chunk.split_off(len as usize))
             };
             let n = chunk.len();
             self.job.limiter.take(n).await;
             write_at(&self.file, chunk, pos).await?;
             self.progress.downloaded.fetch_add(n as u64, Relaxed);
-            let mut s = self.state();
-            let seg = s
-                .segments
-                .iter_mut()
-                .find(|x| x.start == start)
-                .expect("parts in use are not removed");
-            seg.pos += n as u64;
-            if seg.done() {
+            let done = {
+                let mut s = self.state();
+                let seg = s
+                    .segments
+                    .iter_mut()
+                    .find(|x| x.start == start)
+                    .expect("parts in use are not removed");
+                seg.pos += n as u64;
+                seg.done()
+            };
+            if done && !self.grows(start).await {
                 return Ok(());
             }
+            body.buf = beyond;
         }
     }
 
@@ -672,6 +749,7 @@ impl Run {
                     if renewed {
                         self.state().final_url = final_url;
                     }
+                    self.unanswered().remove(&start);
                     return Ok(res);
                 }
                 // the whole file, or "no such range": what we resumed is not there any more

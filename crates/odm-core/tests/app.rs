@@ -379,6 +379,47 @@ async fn reads_the_list_of_odm_1() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn continues_what_odm_1_left_unfinished() {
+    let web = Web::start().await;
+    let data: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
+    web.pages.lock().unwrap().insert(
+        "/f.zip".into(),
+        Page {
+            data: data.clone(),
+            headers: vec![("etag", "\"1\"".into())],
+            ..Page::default()
+        },
+    );
+    let url = format!("http://127.0.0.1:{}/f.zip", web.port.lock().unwrap());
+    let dir = temp();
+    // the parts already there are marked, to see that they are kept and the rest is fetched
+    let (a, b) = (1_000_000, 2_000_000);
+    let item = |id: &str, etag: &str| {
+        let path = dir.join(format!("{id}.zip"));
+        let mut part = vec![0u8; data.len()];
+        part[..a].fill(255);
+        part[b..b + 500_000].fill(254);
+        fs::write(dir.join(format!("{id}.zip.odmpart")), part).unwrap();
+        json!({ "id": id, "kind": "http", "url": url, "finalUrl": url, "status": "paused", "fileName": format!("{id}.zip"),
+            "savePath": path, "dir": dir, "category": "compressed", "size": data.len(), "etag": etag, "lastModified": "",
+            "probed": true, "resumable": true, "userNamed": true, "headers": {},
+            "segments": [{ "start": 0, "pos": a, "end": b - 1 }, { "start": b, "pos": b + 500_000, "end": data.len() - 1 }] })
+    };
+    let list = json!([item("same", "\"1\""), item("changed", "\"0\"")]);
+    fs::write(dir.join("downloads.json"), list.to_string()).unwrap();
+    let o = odm_in(dir.clone());
+    for id in ["same", "changed"] {
+        o.app.manager.start(id);
+        assert_eq!(o.ends(id).await.status, Status::Completed);
+    }
+    let mut kept = data.clone();
+    kept[..a].fill(255);
+    kept[b..b + 500_000].fill(254);
+    assert!(fs::read(dir.join("same.zip")).unwrap() == kept);
+    assert!(fs::read(dir.join("changed.zip")).unwrap() == data);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn pause_resume_rename_and_remove() {
     let (web, o) = (Web::start().await, odm());
     web.slow("/big.bin", 20_000_000);
