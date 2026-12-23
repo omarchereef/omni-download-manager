@@ -1,5 +1,5 @@
 //! The main window and the small ones (file info, progress, "connect this browser?").
-use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use odm_core::Described;
 use tauri::{
@@ -99,6 +99,25 @@ pub fn set_backdrop(app: &AppHandle, dark: bool) {
             let _ = w.set_effects(backdrop(dark));
         }
     }
+}
+
+/// False when the window is dark but white shows through its pages.
+pub fn has_backdrop(w: &WebviewWindow) -> bool {
+    static MISSING: AtomicBool = AtomicBool::new(false);
+    if !platform::is_win11() || !shell::is_dark(w.app_handle()) || MISSING.load(Relaxed) {
+        return !MISSING.load(Relaxed);
+    }
+    if !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(true) {
+        return true;
+    }
+    let (Ok(at), Ok(size)) = (w.inner_position(), w.inner_size()) else {
+        return true;
+    };
+    // the middle of the top edge: nothing is ever drawn there
+    let white = platform::screen_colour(at.x + size.width as i32 / 2, at.y + 4)
+        .is_some_and(|rgb| rgb.iter().all(|c| *c > 200));
+    MISSING.store(white, Relaxed);
+    !white
 }
 
 /// Resizes a small window and keeps all of it on the screen.

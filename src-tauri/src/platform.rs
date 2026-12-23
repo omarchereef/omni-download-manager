@@ -48,7 +48,7 @@ mod win {
             Foundation::SIZE,
             Graphics::Gdi::{
                 BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
-                DeleteDC, DeleteObject, GetDIBits, GetObjectW, HBITMAP,
+                DeleteDC, DeleteObject, GetDC, GetDIBits, GetObjectW, GetPixel, HBITMAP, ReleaseDC,
             },
             System::{
                 Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
@@ -84,6 +84,18 @@ mod win {
         user_key(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
             .and_then(|k| k.get_value::<u32, _>("AppsUseLightTheme").ok())
             == Some(0)
+    }
+
+    pub fn screen_colour(x: i32, y: i32) -> Option<[u8; 3]> {
+        // SAFETY: the DC of the screen is released after its only use
+        let colour = unsafe {
+            let dc = GetDC(None);
+            let c = GetPixel(dc, x, y);
+            ReleaseDC(None, dc);
+            c.0
+        };
+        let [r, g, b, outside] = colour.to_le_bytes();
+        (outside == 0).then_some([r, g, b])
     }
 
     /// rrggbbaa
@@ -298,4 +310,7 @@ mod other {
     }
 
     pub fn take_over_autostart() {}
+    pub fn screen_colour(_: i32, _: i32) -> Option<[u8; 3]> {
+        None
+    }
 }

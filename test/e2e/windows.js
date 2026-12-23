@@ -201,8 +201,12 @@ const steps = {
     assert.equal(run(), '');
     await ask(p, 'save-settings', { theme: 'dark' });
     await until('dark', () => p.evaluate(() => document.documentElement.classList.contains('dark')));
-    await sleep(800);
+    await sleep(1200);
     screen('6-dark');
+    // the middle of the title bar must be dark, with or without Windows' own backdrop
+    const at = await p.evaluate(() => [screenX + innerWidth / 2, screenY + 4].map((v) => Math.round(v * devicePixelRatio)));
+    const red = +ps(`Add-Type -AssemblyName System.Drawing; ([Drawing.Bitmap]'${path.join(shots, '6-dark.png')}').GetPixel(${at}).R`);
+    assert(red < 100, 'the title bar is not dark: ' + red);
     await ask(p, 'save-settings', { theme: 'light' });
     const found = (await ask(p, 'browsers')).filter((b) => b.installed).map((b) => b.id);
     assert(found.includes('edge') && found.includes('chrome'), 'found ' + found);

@@ -315,6 +315,7 @@ pub async fn odm(
             windows::resize(&window, size);
             done
         }
+        "win-backdrop" => to(windows::has_backdrop(&window)),
         "win-min" => {
             let _ = window.minimize();
             done

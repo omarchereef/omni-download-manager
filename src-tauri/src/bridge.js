@@ -20,6 +20,7 @@
     close: ['Close', svg('<path d="M.5.5l9 9M9.5.5l-9 9"/>')],
   };
   const STYLE = `
+    html.solid body { background: var(--bg) !important; }
     .caption { position: fixed; top: 0; right: 0; z-index: 9999; display: flex; }
     .caption button { width: 46px; height: 36px; border: 0; padding: 0; background: transparent; color: var(--text); display: grid; place-items: center; outline: none; }
     .caption.big button { height: 44px; }
@@ -51,6 +52,13 @@
       if (e.detail === 2) { if (main) invoke('win-max'); } else invoke('win-drag');
     });
   });
+
+  // Windows doesn't draw its backdrop everywhere (some graphics drivers, virtual machines) and leaves white instead:
+  // unreadable in dark mode. ODM looks at the screen, and the pages get a background of their own if needed.
+  const checkBackdrop = () => setTimeout(async () => {
+    if (await invoke('win-backdrop') === false) document.documentElement.classList.add('solid');
+  }, 300);
+  window.addEventListener('load', () => { checkBackdrop(); window.odm.on('theme', checkBackdrop); });
 
   // this is an app, not a web page: no reload, print, find or page menu
   document.addEventListener('keydown', (e) => {
