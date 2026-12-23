@@ -176,7 +176,7 @@ impl MainWindow {
     }
 
     /// The main button of the open question.
-    fn agree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn agree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.dialog.take() {
             Some(d @ Dialog::Url(_)) => {
                 self.dialog = Some(d);

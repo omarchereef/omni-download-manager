@@ -694,6 +694,11 @@ impl MainWindow {
             return;
         }
         if self.dialog.is_some() {
+            // fields handle Enter themselves
+            if key == "enter" && self.focus.is_focused(window) {
+                self.agree(window, cx);
+                cx.stop_propagation();
+            }
             return;
         }
         if keys.control && key == "f" {
