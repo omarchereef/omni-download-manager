@@ -25,7 +25,7 @@ try { const so = JSON.parse(localStorage.getItem('odm-sort') || 'null'); if (so 
 // ---------- formatting (shared helpers in common.js) ----------
 const { fmtBytes, fmtSpeed, fmtEta, fmtDate, pct, fmtExact, fmtDuration } = C;
 const applyTheme = (dark, accent) => C.applyTheme(dark, accent);
-const fileUrl = (p) => 'file:///' + encodeURI(String(p).replace(/\\/g, '/').replace(/^\/+/, '')).replace(/#/g, '%23').replace(/\?/g, '%3F');
+const fileUrl = (p) => (api.fileUrl ? api.fileUrl(p) : 'file:///' + encodeURI(String(p).replace(/\\/g, '/').replace(/^\/+/, '')).replace(/#/g, '%23').replace(/\?/g, '%3F'));
 const extOf = (n) => ((n || '').match(/\.([a-z0-9]{1,6})$/i) || [, ''])[1].toLowerCase();
 const IMG_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'svg', 'ico', 'jfif'];
 const VID_EXT = ['mp4', 'webm', 'mkv', 'mov', 'm4v', 'ogv'];
@@ -996,7 +996,7 @@ const PANES = {
       <div><h3 style="margin:0">Omni Download Manager</h3><div style="color:var(--text-2)">Version ${esc(S.version)} · created by <b>Omar Chereef</b></div></div></div>
       <p style="color:var(--text-2)">Fast multi-connection downloads, smart folders, a scheduler and browser integration, in a Windows 11 style app. Free and open source.</p>
       <div class="row2" style="margin:4px 0 8px"><button class="btn accent" id="ab-sup">${icon('heart_f')} Support ODM</button>${S.repo ? `<button class="btn" id="ab-gh">${icon('star')} GitHub</button>` : ''}</div>
-      <h4>Built with</h4><p style="color:var(--text-2);font-size:13px">Electron · yt-dlp · FFmpeg · Deno · Fluent UI System Icons (MIT)</p>
+      <h4>Built with</h4><p style="color:var(--text-2);font-size:13px">${api.fileUrl ? 'Rust · Tauri' : 'Electron'} · yt-dlp · FFmpeg · Deno · Fluent UI System Icons (MIT)</p>
       <h4>Keyboard shortcuts</h4><div class="kv" style="font-size:13px"><span>Ctrl + N</span><span>Add URL</span><span>Ctrl + V</span><span>Add the copied link</span><span>Ctrl + A</span><span>Select all</span><span>Space</span><span>Pause / resume</span><span>Enter</span><span>Open file</span><span>Delete</span><span>Delete</span></div>`;
     $('#ab-sup', p).onclick = () => supportDialog();
     const gh = $('#ab-gh', p); if (gh) gh.onclick = () => api.invoke('open-external', 'https://github.com/' + S.repo);
@@ -1227,6 +1227,7 @@ api.on('open-updates', () => optionsDialog('updates'));
   S.settings = st.settings; C.setCategories(S.settings.categories); S.queueRunning = st.queueRunning; S.tools = st.tools; S.port = st.port; S.version = st.version;
   document.documentElement.classList.toggle('mica', !!st.win11);
   applyTheme(st.dark, st.accent);
+  if (st.beta) $('.brand span').textContent += ' Beta';
   renderAll();
   if (!st.tools.ytdlp && !localStorage.getItem('odm-engine-asked')) {
     localStorage.setItem('odm-engine-asked', '1');

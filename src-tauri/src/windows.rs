@@ -1,0 +1,174 @@
+//! The main window and the small ones (file info, progress, "connect this browser?").
+use std::sync::atomic::Ordering::Relaxed;
+
+use odm_core::Described;
+use tauri::{
+    AppHandle, Manager as _, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    webview::PageLoadEvent,
+    window::{Color, Effect, EffectsBuilder},
+};
+
+use crate::{channel::NAME, platform, shell};
+
+struct Look<'a> {
+    label: &'a str,
+    page: &'a str,
+    size: (f64, f64),
+    main: bool,
+    on_top: bool,
+}
+
+/// Must not run on the main thread, except while the app starts.
+fn open(app: &AppHandle, look: &Look) {
+    let url = WebviewUrl::App(look.page.into());
+    let mut b = WebviewWindowBuilder::new(app, look.label, url)
+        .title(NAME)
+        .inner_size(look.size.0, look.size.1)
+        .decorations(false)
+        .shadow(true)
+        .visible(false)
+        .resizable(look.main)
+        .maximizable(look.main)
+        .always_on_top(look.on_top)
+        .center()
+        // links and pictures can be dropped on the page
+        .disable_drag_drop_handler()
+        .initialization_script(include_str!("bridge.js"))
+        // only ODM's own pages, whatever happens inside them
+        .on_navigation(|u| u.scheme() == "tauri" || matches!(u.host_str(), Some("tauri.localhost")))
+        .on_page_load(|w, e| {
+            if e.event() == PageLoadEvent::Finished {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        });
+    if look.main {
+        b = b.min_inner_size(900.0, 560.0);
+    } else {
+        // some systems give windows of a fixed size their own default size
+        b = b
+            .min_inner_size(look.size.0, look.size.1)
+            .max_inner_size(look.size.0, look.size.1);
+    }
+    b = if platform::is_win11() {
+        b.transparent(true)
+            .effects(EffectsBuilder::new().effect(Effect::Mica).build())
+    } else if shell::is_dark(app) {
+        b.background_color(Color(0x20, 0x20, 0x20, 255))
+    } else {
+        b.background_color(Color(0xf3, 0xf3, 0xf3, 255))
+    };
+    if let Err(e) = b.build() {
+        eprintln!("The window {} could not be opened: {e}", look.label);
+    }
+}
+
+/// True when the window was already there.
+fn bring_back(app: &AppHandle, label: &str) -> bool {
+    let Some(w) = app.get_webview_window(label) else {
+        return false;
+    };
+    let _ = w.unminimize();
+    let _ = w.show();
+    let _ = w.set_focus();
+    true
+}
+
+pub fn show_main(app: &AppHandle) {
+    if !bring_back(app, "main") {
+        open(
+            app,
+            &Look {
+                label: "main",
+                page: "renderer/index.html",
+                size: (1240.0, 760.0),
+                main: true,
+                on_top: false,
+            },
+        );
+    }
+}
+
+pub fn show_info(app: &AppHandle, d: Described) {
+    let shell = shell::of(app);
+    let token = shell.next_window.fetch_add(1, Relaxed).to_string();
+    shell
+        .asked
+        .lock()
+        .expect("no panics while locked")
+        .insert(token.clone(), d);
+    open(
+        app,
+        &Look {
+            label: &format!("info-{token}"),
+            page: &format!("renderer/newdl.html?t={token}"),
+            size: (600.0, 372.0),
+            main: false,
+            on_top: true,
+        },
+    );
+}
+
+pub fn show_progress(app: &AppHandle, id: &str) {
+    let label = format!("progress-{id}");
+    if !bring_back(app, &label) {
+        open(
+            app,
+            &Look {
+                label: &label,
+                page: &format!("renderer/progress.html?id={id}"),
+                size: (560.0, 286.0),
+                main: false,
+                on_top: false,
+            },
+        );
+    }
+}
+
+pub fn close_progress(app: &AppHandle, id: &str) {
+    if let Some(w) = app.get_webview_window(&format!("progress-{id}")) {
+        let _ = w.close();
+    }
+}
+
+pub fn show_pair(app: &AppHandle) {
+    if !bring_back(app, "pair") {
+        open(
+            app,
+            &Look {
+                label: "pair",
+                page: "renderer/pair.html",
+                size: (480.0, 272.0),
+                main: false,
+                on_top: true,
+            },
+        );
+    }
+}
+
+pub fn closed(window: &Window) {
+    let Some(shell) = window.try_state::<shell::Shell>() else {
+        return;
+    };
+    if let Some(token) = window.label().strip_prefix("info-") {
+        shell
+            .asked
+            .lock()
+            .expect("no panics while locked")
+            .remove(token);
+    }
+    // closed without an answer = no
+    if window.label() == "pair"
+        && let Some(p) = shell.core.pairing.pending()
+    {
+        shell.core.pairing.answer(&p.id, false);
+    }
+}
+
+pub fn toggle_maximized(w: &WebviewWindow) {
+    if w.is_maximized().unwrap_or(false) {
+        let _ = w.unmaximize();
+    } else {
+        let _ = w.maximize();
+    }
+}

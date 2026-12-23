@@ -1,0 +1,28 @@
+[package]
+name = "odm-core"
+description = "Everything in Omni Download Manager that has no window: engine, list, queue, scheduler, browser API, media, updates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures-util = { version = "0.3", default-features = false }
+indexmap = "2"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "time", "sync", "macros", "net", "process", "io-util", "fs"] }
+tokio-util = "0.7"
+url = { version = "2", features = ["serde"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util"] }

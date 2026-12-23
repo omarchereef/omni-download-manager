@@ -6,3 +6,6 @@ extension/firefox/
 *.log
 .DS_Store
 Thumbs.db
+target/
+src-tauri/ui/
+src-tauri/gen/

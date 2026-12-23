@@ -1,0 +1,61 @@
+# The Rust app: tests, and a test build to try. It never publishes a release: the files are only attached to the run.
+name: Rust test build
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['crates/**', 'src-tauri/**', 'renderer/**', 'extension/**', 'assets/**', 'build/**', 'test/e2e/**', 'Cargo.*', '.github/workflows/rust-test-build.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: core }
+      - run: cargo test --locked -p odm-core
+      - run: cargo clippy --locked -p odm-core --all-targets -- -D warnings
+
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: app }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: NSIS and WebView2 setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile dist/MicrosoftEdgeWebview2Setup.exe
+          $s = Get-AuthenticodeSignature dist/MicrosoftEdgeWebview2Setup.exe
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'The WebView2 setup is not signed by Microsoft' }
+      - run: node build/rust-win.js --beta
+      - name: Clippy
+        run: cargo clippy --locked --release -p odm --features custom-protocol,beta -- -D warnings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ODM-Beta
+          path: dist/ODM-Beta-Setup-*.exe
+      - name: Use it like a person would
+        run: |
+          npm install --no-save --ignore-scripts playwright@1
+          npx playwright install chromium
+          Get-ChildItem dist/ODM-Beta-Setup-*.exe | ForEach-Object { node test/e2e/windows.js $_.FullName }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: dist/shots
+          if-no-files-found: ignore
