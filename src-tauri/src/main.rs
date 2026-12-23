@@ -5,6 +5,7 @@ mod channel;
 mod files;
 mod ipc;
 mod platform;
+mod profile;
 mod shell;
 mod windows;
 
@@ -22,7 +23,7 @@ fn keep_crash_log() {
             env!("CARGO_PKG_VERSION"),
             info.payload_as_str().unwrap_or("")
         );
-        let _ = std::fs::write(shell::data_dir().join("crash.txt"), text);
+        let _ = std::fs::write(profile::data_dir().join("crash.txt"), text);
         usual(info);
     }));
 }

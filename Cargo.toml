@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/odm-core", "src-tauri"]
+members = ["crates/odm-core", "src-tauri", "app"]
 resolver = "3"
 
 [workspace.package]

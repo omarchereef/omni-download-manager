@@ -3,7 +3,7 @@ name: Rust test build
 on:
   push:
     branches: ['claude/**']
-    paths: ['crates/**', 'src-tauri/**', 'renderer/**', 'extension/**', 'assets/**', 'build/**', 'test/e2e/**', '!test/e2e/speed.js', 'Cargo.*', '.github/workflows/rust-test-build.yml']
+    paths: ['crates/**', 'src-tauri/**', 'renderer/**', 'extension/**', 'assets/**', 'build/**', 'test/e2e/**', '!test/e2e/compare.cs', 'Cargo.*', '.github/workflows/rust-test-build.yml']
 
 permissions:
   contents: read
