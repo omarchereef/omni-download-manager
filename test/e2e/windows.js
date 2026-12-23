@@ -30,6 +30,7 @@ async function until(what, fn, ms = 30000) {
 }
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const ps = (cmd) => execFileSync('powershell', ['-NoProfile', '-Command', cmd], { encoding: 'utf8' }).trim();
+const whole = (p) => p.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src)).then((broken) => assert.deepEqual(broken, []));
 const screen = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.join(shots, name + '.png')}')`);
 
 // ---------- a web site ----------
@@ -95,6 +96,7 @@ const steps = {
     assert.throws(() => execFileSync('reg', ['query', 'HKCU\\Software\\Classes\\odm'], { stdio: 'pipe' }), 'the beta must not take odm:// links');
     const later = (await page('index.html')).getByRole('button', { name: 'Later' });
     await later.click({ timeout: 5000 });
+    await whole(await page('index.html'));
     screen('1-main');
   },
   async 'add a link, pause, close the app, continue: the file is identical'() {
@@ -108,6 +110,7 @@ const steps = {
     await until('some progress', async () => (await item('big.zip')).downloaded > 8e6);
     await w.locator('[data-a=details]').click();
     await sleep(900);
+    await whole(w);
     screen('2-progress');
     assert((await w.locator('#tb tr').count()) > 2, 'several connections');
     await w.locator('[data-a=toggle]').click();
@@ -131,11 +134,13 @@ const steps = {
     const pair = await page('pair.html');
     await pair.locator('#q').filter({ hasText: 'Connect Chrome to ODM?' }).waitFor();
     await sleep(500);
+    await whole(pair);
     screen('3-pair');
     await pair.click('#yes');
     const info = await page('newdl.html');
     await until('the file name', async () => (await info.locator('#name').inputValue()) === 'report.pdf');
     await sleep(500);
+    await whole(info);
     screen('4-file-info');
     await info.click('#start').catch((e) => { if (!/closed/.test(e.message)) throw e; });
     const done = await finished('report.pdf');

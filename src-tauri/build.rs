@@ -6,7 +6,13 @@ fn main() {
     let _ = fs::remove_dir_all(ui);
     copy(Path::new("../renderer"), &ui.join("renderer"));
     fs::create_dir_all(ui.join("assets")).unwrap();
-    fs::copy("../assets/icon.png", ui.join("assets/icon.png")).unwrap();
+    for icon in ["icon.png", "icon-small.png"] {
+        fs::copy(
+            Path::new("../assets").join(icon),
+            ui.join("assets").join(icon),
+        )
+        .unwrap();
+    }
     println!("cargo:rerun-if-changed=../renderer");
     println!("cargo:rerun-if-changed=../assets");
     println!("cargo:rerun-if-changed=src/bridge.js");
