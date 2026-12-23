@@ -12,7 +12,24 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use tauri::{Manager as _, RunEvent, WindowEvent};
 
+/// Without a console, this file is the only trace of a crash.
+fn keep_crash_log() {
+    let usual = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let place = info.location().map(ToString::to_string).unwrap_or_default();
+        let text = format!(
+            "ODM {} stopped at {place}: {}\n",
+            env!("CARGO_PKG_VERSION"),
+            info.payload_as_str().unwrap_or("")
+        );
+        let _ = std::fs::write(shell::data_dir().join("crash.txt"), text);
+        usual(info);
+    }));
+}
+
 fn main() {
+    keep_crash_log();
+    platform::wait_for_previous();
     let mut context = tauri::generate_context!();
     context.config_mut().identifier = channel::ID.into();
     context.config_mut().product_name = Some(channel::NAME.into());

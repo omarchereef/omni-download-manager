@@ -165,6 +165,14 @@ const steps = {
     const done = await finished('private.zip');
     assert.equal(sha(fs.readFileSync(done.savePath)), sha(files['/private.zip'].data));
   },
+  async 'ODM opens every time, also right after it was killed'() {
+    for (let i = 0; i < 6; i++) {
+      this.exit();
+      this.start();
+      await connect();
+      await state();
+    }
+  },
   async 'pictures: Windows thumbnail, preview and size'() {
     const p = await page('index.html');
     await ask(p, 'add', { url: url + '/photo.png' });
@@ -269,7 +277,11 @@ const steps = {
   url = 'http://127.0.0.1:' + site.address().port;
   env.ODM_UPDATE_API = url;
   const ctx = {
-    start: () => spawn(exe, [], { env, detached: true, stdio: 'ignore' }).unref(),
+    start: () => {
+      const p = spawn(exe, [], { env, detached: true, stdio: 'ignore' });
+      p.on('exit', (code) => console.log(`   (ODM ended: ${code})`));
+      p.unref();
+    },
     // like a crash or a power cut: nothing is saved at the last moment
     exit: () => { app && app.close().catch(() => {}); try { execFileSync('taskkill', ['/IM', 'ODM-Beta.exe', '/T', '/F'], { stdio: 'pipe' }); } catch {} },
   };
@@ -280,6 +292,7 @@ const steps = {
       failed++;
       console.log(`FAIL ${name}\n${e.stack}`);
       try { screen('failed-' + failed); } catch {}
+      try { console.log(fs.readFileSync(path.join(data, 'crash.txt'), 'utf8')); } catch {}
       if (!app) break; // nothing else can work
     }
   }

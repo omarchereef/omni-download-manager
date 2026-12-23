@@ -45,7 +45,7 @@ mod win {
     use tauri_winrt_notification::{IconCrop, Toast};
     use windows::{
         Win32::{
-            Foundation::SIZE,
+            Foundation::{CloseHandle, SIZE},
             Graphics::Gdi::{
                 BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
                 DeleteDC, DeleteObject, GetDC, GetDIBits, GetObjectW, GetPixel, HBITMAP, ReleaseDC,
@@ -53,9 +53,13 @@ mod win {
             System::{
                 Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
                 Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
+                Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE},
             },
-            UI::Shell::{
-                IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
+            UI::{
+                Shell::{
+                    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
+                },
+                WindowsAndMessaging::FindWindowW,
             },
         },
         core::PCWSTR,
@@ -78,6 +82,26 @@ mod win {
                 .is_ok_and(|b| b.parse::<u32>().is_ok_and(|b| b >= 22000))
         });
         *YES
+    }
+
+    /// After an update or a crash the previous ODM can take a moment to disappear. The single-instance plugin would
+    /// see it, try to hand over to it, and end: ODM would not open. `-sim` and `-siw` are the plugin's names.
+    pub fn wait_for_previous() {
+        let wide = |s: String| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (mutex, window) = (wide(format!("{ID}-sim")), wide(format!("{ID}-siw")));
+        for _ in 0..100 {
+            // SAFETY: both names end with 0 and outlive the calls; the handle is closed right away
+            let dying = unsafe {
+                OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(mutex.as_ptr()))
+                    .map(|h| CloseHandle(h))
+                    .is_ok()
+                    && FindWindowW(None, PCWSTR(window.as_ptr())).is_err()
+            };
+            if !dying {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
     }
 
     pub fn system_is_dark() -> bool {
@@ -310,6 +334,7 @@ mod other {
     }
 
     pub fn take_over_autostart() {}
+    pub fn wait_for_previous() {}
     pub fn screen_colour(_: i32, _: i32) -> Option<[u8; 3]> {
         None
     }

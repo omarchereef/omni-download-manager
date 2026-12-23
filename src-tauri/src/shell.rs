@@ -78,7 +78,7 @@ impl Host for Desktop {
     }
 }
 
-fn data_dir() -> PathBuf {
+pub fn data_dir() -> PathBuf {
     // for automatic tests
     if let Some(dir) = std::env::var_os("ODM_DATA_DIR") {
         return dir.into();
