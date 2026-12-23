@@ -5,7 +5,7 @@ use gpui_kit::{
     AnyElement, Context, Div, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ObjectFit, Pixels, Render, SharedString, Window, WindowControlArea,
     component::{input::Input, scroll::ScrollableElement},
-    div, hsla, img,
+    deferred, div, hsla, img,
     prelude::*,
     px, uniform_list,
 };
@@ -1525,6 +1525,6 @@ impl Render for MainWindow {
             .child(self.status_bar(cx))
             .children(open_menu(self, cx))
             .children(dialog)
-            .child(self.messages())
+            .child(deferred(self.messages()).with_priority(4))
     }
 }

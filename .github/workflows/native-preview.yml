@@ -30,6 +30,7 @@ jobs:
       - name: NSIS
         shell: powershell
         run: if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node build/native-win.js
       - uses: actions/upload-artifact@v4
         with: { name: ODM-Preview, path: dist/*.exe }
