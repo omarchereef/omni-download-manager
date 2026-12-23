@@ -143,7 +143,6 @@ pub struct MainWindow {
     theme: Theme,
     /// Windows draws its tinted Mica behind the window
     mica: bool,
-    mica_checked: bool,
     items: HashMap<String, View>,
     shown: Vec<String>,
     counts: HashMap<String, usize>,
@@ -195,7 +194,6 @@ impl MainWindow {
             core,
             theme: Theme::new(false, ""),
             mica: platform::is_win11(),
-            mica_checked: false,
             items: HashMap::new(),
             shown: vec![],
             counts: HashMap::new(),
@@ -226,7 +224,7 @@ impl MainWindow {
 
     /// Once Windows has drawn the window in front of the others, it shows whether there is Mica.
     fn check_mica(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.mica || self.mica_checked || native::test_look().is_some() {
+        if !self.mica || native::test_look().is_some() {
             return;
         }
         cx.spawn_in(window, async move |this, cx| {
@@ -234,10 +232,9 @@ impl MainWindow {
                 .timer(Duration::from_millis(400))
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
-                if this.mica_checked || !window.is_window_active() {
+                if !this.mica || !window.is_window_active() {
                     return;
                 }
-                this.mica_checked = true;
                 if !native::has_mica(window, this.theme.dark) {
                     this.mica = false;
                     window.set_background_appearance(WindowBackgroundAppearance::Opaque);

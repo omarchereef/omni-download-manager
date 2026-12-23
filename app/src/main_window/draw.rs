@@ -75,15 +75,18 @@ pub fn theme_of_inputs(t: &Theme, cx: &mut App) {
             cx,
         );
     }
-    let theme = Library::global_mut(cx);
-    theme.colors.background = gpui_kit::transparent_black();
-    theme.colors.foreground = t.text;
-    theme.colors.muted_foreground = t.text_2;
-    theme.colors.caret = t.text;
-    theme.colors.selection = t.accent.opacity(0.35);
-    theme.colors.scrollbar_thumb = t.text_3.opacity(0.5 * t.text_3.a);
-    theme.colors.scrollbar_thumb_hover = t.text_3;
-    theme.font_size = px(14.);
+    let t = *t;
+    Library::update(cx, move |theme| {
+        // the library also fills the whole window with this one, which would hide Mica
+        theme.colors.background = gpui_kit::transparent_black();
+        theme.colors.foreground = t.text;
+        theme.colors.muted_foreground = t.text_2;
+        theme.colors.caret = t.text;
+        theme.colors.selection = t.accent.opacity(0.35);
+        theme.colors.scrollbar_thumb = t.text_3.opacity(0.5 * t.text_3.a);
+        theme.colors.scrollbar_thumb_hover = t.text_3;
+        theme.font_size = px(14.);
+    });
 }
 
 struct Tip(SharedString, Theme);

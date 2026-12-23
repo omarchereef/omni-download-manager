@@ -87,7 +87,9 @@ mod win {
     /// reaches. GPUI hides that title bar, but leaves its style out as well.
     pub fn prepare_mica(window: &Window) {
         let look = test_look().unwrap_or_default();
-        let Some(h) = hwnd(window) else { return };
+        let (Some(h), true) = (hwnd(window), look != "plain") else {
+            return;
+        };
         if look != "frame" {
             let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
             // SAFETY: takes no pointers
