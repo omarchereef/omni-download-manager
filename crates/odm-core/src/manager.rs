@@ -788,6 +788,12 @@ impl Manager {
             };
             (event, s.queue_running, task.again)
         };
+        // written at once: after a power cut the finished file must not be listed as unfinished
+        if matches!(event, Some(Event::Completed(_)))
+            && let Some(me) = self.me.upgrade()
+        {
+            tokio::task::spawn_blocking(move || me.save());
+        }
         self.changed();
         if again {
             self.start(id);
