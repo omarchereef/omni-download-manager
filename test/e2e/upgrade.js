@@ -33,6 +33,9 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const ps = (cmd) => execFileSync('powershell', ['-NoProfile', '-Command', cmd], { encoding: 'utf8' }).trim();
 const reg = (key, name) => { try { return execFileSync('reg', ['query', 'HKCU\\' + key, ...(name ? ['/v', name] : ['/ve'])], { encoding: 'utf8', stdio: 'pipe' }); } catch { return ''; } };
 const RUN = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', UNINST = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OmniDownloadManager';
+const runs = () => { try { return execFileSync('reg', ['query', 'HKCU\\' + RUN], { encoding: 'utf8' }); } catch { return 'no list of programs'; } };
+// 1.x: Electron chose the name
+const oldRun = () => ['electron.app.ODM', 'com.omar.odm'].filter((n) => reg(RUN, n).includes('--hidden'));
 const json = (name) => JSON.parse(fs.readFileSync(path.join(data, name), 'utf8'));
 const shot = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.join(shots, 'upgrade-' + name + '.png')}')`);
 const pids = () => ps('@(Get-Process ODM -ErrorAction SilentlyContinue).Id -join ","');
@@ -93,7 +96,7 @@ const steps = {
     const mine = { id: 'my-own', name: 'مشاريع Omni', folder: path.join(dl, 'My own'), exts: ['report'], icon: 'cube', color: '#e8557a', enabled: true };
     await ask('save-settings', { ...settings, theme: 'dark', downloadRoot: dl, connections: 6, maxActive: 5, startWithWindows: true, confirmNew: false, showProgressWindow: false, notifyOnComplete: false,
       categories: [...settings.categories.slice(0, -1), mine, settings.categories.at(-1)], scheduler: { ...settings.scheduler, startTime: '03:15', days: [1, 3], stopEnabled: true } });
-    assert(reg(RUN, 'electron.app.ODM').includes('--hidden'));
+    assert(oldRun().length === 1, runs());
     // the extension, in the folder where ODM puts it for the browsers
     const ext = path.join(data, 'extension', 'chromium');
     fs.cpSync(path.join(programs, 'resources', 'extension', 'chromium'), ext, { recursive: true });
@@ -132,8 +135,8 @@ const steps = {
     assert.deepEqual(fs.readdirSync(programs).sort(), ['ODM.exe', 'Uninstall ODM.exe', 'resources'].sort(), 'nothing of 1.x is left');
     assert(reg(UNINST, 'DisplayVersion').includes(version));
     assert(reg('Software\\Classes\\odm\\shell\\open\\command').includes('ODM.exe'));
-    assert.equal(reg(RUN, 'electron.app.ODM'), '');
-    assert(reg(RUN, 'ODM').includes('ODM.exe" --hidden'), 'it still starts with Windows');
+    assert.deepEqual(oldRun(), []);
+    assert(reg(RUN, 'ODM').includes('ODM.exe" --hidden'), 'it still starts with Windows: ' + runs());
     assert.equal(pids().split(',').length, 1);
   },
   async 'the settings, the categories, the browser and the list are the same'() {

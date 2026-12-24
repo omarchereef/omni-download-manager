@@ -128,6 +128,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "Software\Classes\odm"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.ODM"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.omar.odm"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${DATA}"
   RMDir /r "$INSTDIR"
   ; your downloaded files and %APPDATA%\${DATA} (settings, list) are kept

@@ -128,7 +128,9 @@ mod win {
         if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(
             r"Software\Microsoft\Windows\CurrentVersion\Run",
             KEY_SET_VALUE,
-        ) && key.delete_value("electron.app.ODM").is_ok()
+        ) && ["com.omar.odm", "electron.app.ODM"]
+            .map(|old| key.delete_value(old).is_ok())
+            .contains(&true)
         {
             let _ = start_with_windows(true);
         }
