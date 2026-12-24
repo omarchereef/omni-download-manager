@@ -1,0 +1,24 @@
+# Temporary: only the update test, with an installer that is already built. 1798132621
+name: Upgrade test
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/upgrade.yml']
+permissions: { contents: read, actions: read }
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: '${{ github.token }}', BUILD: '51630493534' }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          gh run download $env:BUILD --name ODM-windows --dir dist
+          gh release download v1.5.3 --pattern ODM-Setup-x64.exe --dir old
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1
+          npx playwright install chromium
+          node test/e2e/upgrade.js old/ODM-Setup-x64.exe dist/ODM-Setup-2.0.0-x64.exe 2.0.0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots }

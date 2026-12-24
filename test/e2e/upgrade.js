@@ -40,9 +40,9 @@ const json = (name) => JSON.parse(fs.readFileSync(path.join(data, name), 'utf8')
 const shot = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.join(shots, 'upgrade-' + name + '.png')}')`);
 const pids = () => ps('@(Get-Process ODM -ErrorAction SilentlyContinue).Id -join ","');
 const ping = () => fetch('http://127.0.0.1:6812/api/ping').then((r) => r.json());
-const MOUSE = `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr w,int x,int y,int cx,int cy,bool p); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);'; [void][W.U]::SetProcessDPIAware();`;
-// the window goes to the corner of the screen, then a click there, then keys
-const press = (x, y, keys) => ps(`${MOUSE} $w=(Get-Process ODM | ? MainWindowHandle -ne 0 | Select -First 1).MainWindowHandle; [void][W.U]::MoveWindow($w,0,0,1010,720,$true); [void][W.U]::SetForegroundWindow($w); Start-Sleep -m 900; [void][W.U]::SetCursorPos(${x},${y}); Start-Sleep -m 150; [W.U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [W.U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 400; ${keys ? `Add-Type -AssemblyName System.Windows.Forms; ${keys.map((k) => `[Windows.Forms.SendKeys]::SendWait('${k}'); Start-Sleep -m 300;`).join(' ')}` : ''}`);
+const MOUSE = `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int cx,int cy,uint f); public static void Click(int x,int y){ SetCursorPos(x,y); System.Threading.Thread.Sleep(150); mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }'; [void][W.U]::SetProcessDPIAware();`;
+// the window goes to the corner of the screen, above the others, then a click there, then keys
+const press = (x, y, keys) => ps(`${MOUSE} $w=(Get-Process ODM | ? MainWindowHandle -ne 0 | Select -First 1).MainWindowHandle; [void][W.U]::SetWindowPos($w,[IntPtr](-1),0,0,1010,720,64); Start-Sleep -m 900; [W.U]::Click(${x},${y}); Start-Sleep -m 400; ${keys ? `Add-Type -AssemblyName System.Windows.Forms; ${keys.map((k) => `[Windows.Forms.SendKeys]::SendWait('${k}'); Start-Sleep -m 300;`).join(' ')}` : ''}`);
 
 // ---------- a web site ----------
 const files = {
@@ -109,7 +109,7 @@ const steps = {
     await sleep(3500);
     shot('1-question');
     // the question is a box of Windows with "Block" chosen
-    ps(`${MOUSE} Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $c=New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty),'Allow'; $b=[Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants',$c); $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()`);
+    ps(`${MOUSE} Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $c=New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty),'Allow'; $b=[Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants',$c); $r=$b.Current.BoundingRectangle; [W.U]::Click($r.X+$r.Width/2,$r.Y+$r.Height/2)`);
     await until('the approval', () => json('settings.json').pairedBrowsers.length === 1);
     await until('the first download', () => item('report.pdf') || this.tab.click('#a').then(() => sleep(2500)).then(() => null));
     await finished('report.pdf');
