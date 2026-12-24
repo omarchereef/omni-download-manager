@@ -101,8 +101,8 @@ static class Compare {
     var list = Enumerable.Range(0, 300).Select(i => string.Format("{{\"id\":\"x{0}\",\"kind\":\"http\",\"url\":\"https://a.test/{0}\",\"finalUrl\":null,\"fileName\":\"{1}\",\"savePath\":\"C:\\\\x\\\\{0}.zip\",\"dir\":\"C:\\\\x\",\"category\":\"compressed\",\"size\":{2},\"downloaded\":{2},\"status\":\"completed\",\"created\":{3},\"completedAt\":{3},\"segments\":[],\"headers\":{{}}}}",
       i, i % 3 == 1 ? "\u0635\u0648\u0631 \u0627\u0644\u0631\u062d\u0644\u0629 " + i + ".zip" : "file-" + i + ".zip", 1000000 + i * 7777, 1000000000000 + i * 60000L));
     File.WriteAllText(Path.Combine(a[1], "downloads.json"), "[" + string.Join(",", list) + "]");
-    File.WriteAllText(Path.Combine(a[1], "settings.json"), "{\"downloadRoot\":\"C:\\\\x\",\"theme\":\"" + (a.Length > 4 ? a[4] : "light") + "\",\"autoCheckUpdates\":false}");
-    if (name == "tour") File.Delete(Path.Combine(a[1], "view.json")); // it offers the media engine again
+    File.WriteAllText(Path.Combine(a[1], "settings.json"), "{\"downloadRoot\":\"C:\\\\x\",\"theme\":\"" + (a.Length > 4 ? a[4] : "light") + "\",\"autoCheckUpdates\":false" + (name == "delete" ? ",\"confirmNew\":false" : "") + "}");
+    if (name == "tour" || name == "delete") File.Delete(Path.Combine(a[1], "view.json")); // it offers the media engine again
     var clock = Stopwatch.StartNew();
     Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
     while (Window() == IntPtr.Zero && clock.ElapsedMilliseconds < 30000) Thread.Sleep(10);
@@ -116,11 +116,12 @@ static class Compare {
     Click(W / 2, H - 14); // the status bar: nothing to press there
     Thread.Sleep(600);
     // the first start of 1.x offers the media engine: Esc closes it
-    keybd((byte)(name == "tour" ? 0x0D : 0x1B));
+    keybd((byte)(name == "tour" || name == "delete" ? 0x0D : 0x1B));
     Thread.Sleep(1200);
     Shot("active");
     foreach (var at in new[] { new Point(230, 20), new Point(60, H - 60), new Point(W - 80, 60) })
       using (var b = Grab(new Rectangle(at.X, at.Y, 1, 1))) Console.WriteLine(" background at " + at + ": " + b.GetPixel(0, 0));
+    if (name == "delete") { Deleting(a[1]); Kill(); return; }
     if (name == "tour") { Tour(w, a[5], a[1]); Kill(); return; }
     if (a.Length > 5) { Kill(); return; } // only the picture was wanted
     Console.WriteLine(" memory with the window: " + Memory());
@@ -234,5 +235,62 @@ static class Compare {
       Console.WriteLine(" qualities of " + page + ": " + r.Substring(0, Math.Min(400, r.Length)));
     }
     Console.WriteLine(" memory at the end: " + Memory());
+  }
+
+  // ---------- deleting: finished, running, stopped, and videos ----------
+  static void Pair() {
+    Ask("pair", "{\"token\":\"" + Token + "\",\"browser\":\"Google Chrome\"}");
+    var b = Named("Connect a browser", 10);
+    Click(b.R - 8 - 20 - 112 - 8 - 56, b.B - 8 - 30); Thread.Sleep(800);
+  }
+  static int Listed(string data) {
+    Thread.Sleep(900);
+    return System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(data, "downloads.json")), "\"created\"").Count;
+  }
+  /// The memory of ODM and of every program it started.
+  static string Parts() {
+    var all = new ManagementObjectSearcher("select ProcessId, ParentProcessId, Name from Win32_Process").Get().Cast<ManagementObject>()
+      .Select(o => new { Id = (uint)o["ProcessId"], Parent = (uint)o["ParentProcessId"], Name = (string)o["Name"] }).ToList();
+    var ids = new HashSet<uint>(all.Where(p => p.Name == Path.GetFileName(exe)).Select(p => p.Id));
+    for (int n = 0; n != ids.Count;) { n = ids.Count; foreach (var p in all) if (ids.Contains(p.Parent)) ids.Add(p.Id); }
+    var one = new List<string>();
+    foreach (ManagementObject o in new ManagementObjectSearcher("select Name, IDProcess, WorkingSetPrivate from Win32_PerfRawData_PerfProc_Process").Get())
+      if (ids.Contains((uint)o["IDProcess"])) one.Add(string.Format("{0} {1:0} MB", o["Name"], Convert.ToDouble(o["WorkingSetPrivate"]) / 1048576));
+    return string.Join(", ", one);
+  }
+  static void Deleting(string data) {
+    var tools = Path.Combine(data, "tools");
+    for (int i = 0; i < 60 && !(Directory.Exists(tools) && Directory.GetFiles(tools, "*.exe").Length >= 4); i++) Thread.Sleep(2000);
+    Thread.Sleep(3000); keybd(0x1B); Thread.Sleep(500);
+    Pair();
+    Console.WriteLine(" memory before: " + Parts());
+    var plain = "{\"url\":\"http://127.0.0.1:8099/N.mp4\",\"fileName\":\"N.mp4\"}";
+    var video = "{\"url\":\"http://127.0.0.1:8099/pageN.html\",\"pageUrl\":\"http://127.0.0.1:8099/pageN.html\",\"title\":\"Clip N\",\"ext\":\"mp4\",\"formatId\":\"best\",\"kind\":\"video\"}";
+    int step = 0;
+    foreach (var how in new[] { "plain", "plain, cancelled first", "video", "video, cancelled first", "video", "finished with its file", "finished with its file", "plain", "video", "finished" }) {
+      step++;
+      int start = Listed(data);
+      bool finished = how.StartsWith("finished");
+      if (!finished) {
+        var isVideo = how.StartsWith("video");
+        Ask(isVideo ? "media-download" : "download", (isVideo ? video : plain).Replace("N", step.ToString()));
+        Thread.Sleep(isVideo ? 7000 : 2500);
+        if (step == 3) Console.WriteLine(" memory while a video downloads: " + Parts());
+      }
+      Shot(step + "a");
+      if (how.Contains("cancelled")) { var b = Named("" + step + ".mp4", 3); if (b.R == 0) b = Named("Clip " + step, 3); Click(b.R - 8 - 20 - 56, b.B - 8 - 30); Thread.Sleep(900); }
+      int added = Listed(data);
+      // the free part of the first row, then Delete in the row of commands, then the answer
+      if (how == "finished with its file") Directory.CreateDirectory("C:\\x");
+      Click(W - 60, 200); Thread.Sleep(300); Click(300, H - 100); Thread.Sleep(200);
+      Click(W - 60, 243); Thread.Sleep(400); Click(288, 65); Thread.Sleep(700); Shot(step + "b");
+      Click(560, 418); Thread.Sleep(500); Shot(step + "c");
+      Thread.Sleep(1500);
+      Console.WriteLine(" " + step + " " + how + ": " + start + ", with the new one " + added + ", after deleting " + Listed(data) + "; answers: " + Ask("status", "{}"));
+      Shot(step + "d");
+    }
+    Thread.Sleep(4000);
+    Console.WriteLine(" memory after: " + Parts());
+    if (File.Exists(Path.Combine(data, "crash.txt"))) Console.WriteLine(File.ReadAllText(Path.Combine(data, "crash.txt")));
   }
 }

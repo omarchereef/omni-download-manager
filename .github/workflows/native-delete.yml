@@ -1,0 +1,33 @@
+# Tries deleting in every state with an already built preview, which is much quicker than a whole build.
+name: Native delete
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/native-delete.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  delete:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env: { GH_TOKEN: '${{ github.token }}', BUILD: '51428128619' }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          gh run download $env:BUILD --name ODM-Preview --dir odm
+          (Start-Process (Get-ChildItem odm -Filter *.exe).FullName /S -PassThru).WaitForExit()
+          Start-Sleep 4
+          cmd /c "taskkill /IM ODM-Preview.exe /T /F 2>&1"
+          mkdir shots | Out-Null
+          Add-Type -Path test\e2e\compare.cs -ReferencedAssemblies System.Drawing, System.Management, System.Core -OutputAssembly compare.exe -OutputType ConsoleApplication
+          Start-Process python test\e2e\slow.py
+          exit 0
+      - shell: cmd
+        run: compare.exe "%LOCALAPPDATA%\Programs\Omni Download Manager Preview\ODM-Preview.exe" "%APPDATA%\ODM Preview" delete shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots }
