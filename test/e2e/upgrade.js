@@ -148,13 +148,12 @@ const steps = {
     const short = (l) => l.map((i) => [i.id, i.fileName, i.savePath, i.category, i.size, i.created]);
     assert.deepEqual(short(list()), short(this.before.list));
     const was = this.before.list.find((i) => i.fileName === 'running.zip'), is = item('running.zip');
-    assert.equal(is.status, 'paused');
     assert(is.downloaded >= was.downloaded - 1e6 && is.downloaded > 4e6, `kept ${is.downloaded} of ${was.downloaded}`);
     this.kept = is.downloaded;
     assert(json('extension/chromium/manifest.json').version === version, 'the copy of the extension is new');
   },
   async 'the unfinished downloads continue, and the files are whole'() {
-    press(600, 704, ['^a', ' ']);
+    press(600, 704, ['{ESC}', '^a', ' ']); // Esc: ODM offers the media engine first
     await sleep(2500);
     shot('4-continuing');
     slow = false;

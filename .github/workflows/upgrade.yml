@@ -1,4 +1,4 @@
-# Temporary: only the update test, with an installer that is already built. 1798132621
+# Temporary: only the update test, with an installer that is already built. 1798133033
 name: Upgrade test
 on:
   push:
