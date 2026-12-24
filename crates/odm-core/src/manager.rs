@@ -547,29 +547,6 @@ impl Manager {
         self.emit(Event::Completed(v));
     }
 
-    /// Finished downloads of another list (the first start of a test build). Returns how many.
-    pub fn import_completed(&self, file: &Path) -> usize {
-        let Some(list) = fs::read(file)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok())
-        else {
-            return 0;
-        };
-        let mut n = 0;
-        let mut s = self.state();
-        for mut it in list.into_iter().filter_map(|v| from_js::<Item>(v).ok()) {
-            if it.status == Status::Completed && !s.items.contains_key(&it.id) {
-                it.headers.clear();
-                it.cookies_sealed.clear();
-                s.items.insert(it.id.clone(), it);
-                n += 1;
-            }
-        }
-        drop(s);
-        self.changed();
-        n
-    }
-
     // ---------- running ----------
     pub fn start(&self, id: &str) {
         {

@@ -1,18 +1,10 @@
-//! ODM's icons: the same drawings as the web pages use.
+//! ODM's icons: Fluent UI System Icons, collected by `build/icons.js`.
 use std::{borrow::Cow, collections::HashMap, sync::LazyLock};
 
 use gpui_kit::{AssetSource, SharedString};
 
-static ICONS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
-    let line = include_str!("../../renderer/icons.js")
-        .lines()
-        .next()
-        .unwrap_or("");
-    let json = line
-        .trim_start_matches("window.ICONS=")
-        .trim_end_matches(';');
-    serde_json::from_str(json).expect("checked by a test")
-});
+static ICONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("icons.json")).expect("checked by a test"));
 
 /// The marks on the window's own buttons, as Windows 11 draws them.
 const CAPTION: [(&str, &str); 4] = [

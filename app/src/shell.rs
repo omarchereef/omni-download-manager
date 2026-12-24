@@ -179,8 +179,9 @@ fn resources_dir() -> PathBuf {
 /// Starts the engine. Has to run inside the tokio runtime.
 pub fn start(tell: &Sender) -> Result<Arc<Shell>, String> {
     let data = profile::data_dir();
-    let imported = profile::copy_from_real_odm(&data);
     std::fs::create_dir_all(&data).map_err(|e| format!("{}: {e}", data.display()))?;
+    profile::remove_old_caches(&data);
+    platform::take_over_autostart();
     platform::prepare_notifications(&data);
     let downloads = dirs::download_dir()
         .or_else(dirs::home_dir)
@@ -197,9 +198,6 @@ pub fn start(tell: &Sender) -> Result<Arc<Shell>, String> {
         Arc::new(|p: &Path| trash::delete(p).map_err(|e| e.to_string())),
         Box::new(move |e| on_event(&to, &for_events, at_end.get(), e)),
     );
-    if let Some(list) = imported {
-        manager.import_completed(&list);
-    }
     let version = env!("CARGO_PKG_VERSION");
     let host: Arc<dyn Host> = Arc::new(Desktop(tell.clone()));
     let config = AppConfig {

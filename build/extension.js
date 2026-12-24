@@ -1,6 +1,6 @@
 // Builds extension/chromium (Chrome, Edge, Opera, Brave, Vivaldi) and extension/firefox from extension/src.
 const fs = require('fs'), path = require('path');
-const pkg = require('../package.json');
+const version = require('./version');
 const SRC = path.join(__dirname, '../extension/src');
 const OUT = path.join(__dirname, '../extension');
 const D = path.join(__dirname, '../node_modules/@fluentui/svg-icons/icons');
@@ -14,7 +14,7 @@ const common = {
   manifest_version: 3,
   name: 'Omni Download Manager',
   short_name: 'ODM',
-  version: pkg.version,
+  version,
   description: 'Send downloads to Omni Download Manager. Download buttons for videos, audio, images and 3D models on any site.',
   icons: { 16: 'icons/icon16.png', 32: 'icons/icon32.png', 48: 'icons/icon48.png', 128: 'icons/icon128.png' },
   action: { default_popup: 'popup.html', default_title: 'Omni Download Manager', default_icon: { 16: 'icons/icon16.png', 32: 'icons/icon32.png', 48: 'icons/icon48.png' } },

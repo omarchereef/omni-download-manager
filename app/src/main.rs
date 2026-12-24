@@ -9,11 +9,7 @@ mod format;
 mod look;
 mod main_window;
 mod native;
-// shared with the Tauri version for as long as both exist
-#[allow(dead_code)]
-#[path = "../../src-tauri/src/platform.rs"]
 mod platform;
-#[path = "../../src-tauri/src/profile.rs"]
 mod profile;
 mod shell;
 mod small;

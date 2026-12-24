@@ -45,8 +45,7 @@ mod win {
     use tauri_winrt_notification::{IconCrop, Toast};
     use windows::{
         Win32::{
-            Foundation::{CloseHandle, HWND, SIZE},
-            Graphics::Dwm::DwmExtendFrameIntoClientArea,
+            Foundation::SIZE,
             Graphics::Gdi::{
                 BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
                 DeleteDC, DeleteObject, GetDC, GetDIBits, GetObjectW, GetPixel, HBITMAP, ReleaseDC,
@@ -54,14 +53,9 @@ mod win {
             System::{
                 Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
                 Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState},
-                Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE},
             },
-            UI::Controls::MARGINS,
-            UI::{
-                Shell::{
-                    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
-                },
-                WindowsAndMessaging::FindWindowW,
+            UI::Shell::{
+                IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
             },
         },
         core::PCWSTR,
@@ -86,42 +80,10 @@ mod win {
         *YES
     }
 
-    /// After an update or a crash the previous ODM can take a moment to disappear. The single-instance plugin would
-    /// see it, try to hand over to it, and end: ODM would not open. `-sim` and `-siw` are the plugin's names.
-    pub fn wait_for_previous() {
-        let wide = |s: String| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (mutex, window) = (wide(format!("{ID}-sim")), wide(format!("{ID}-siw")));
-        for _ in 0..100 {
-            // SAFETY: both names end with 0 and outlive the calls; the handle is closed right away
-            let dying = unsafe {
-                OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(mutex.as_ptr()))
-                    .map(|h| CloseHandle(h))
-                    .is_ok()
-                    && FindWindowW(None, PCWSTR(window.as_ptr())).is_err()
-            };
-            if !dying {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-    }
-
     pub fn system_is_dark() -> bool {
         user_key(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
             .and_then(|k| k.get_value::<u32, _>("AppsUseLightTheme").ok())
             == Some(0)
-    }
-
-    /// Windows draws its backdrop only where the frame reaches: here, everywhere.
-    pub fn extend_frame(window: *mut std::ffi::c_void) {
-        let margins = MARGINS {
-            cxLeftWidth: -1,
-            cxRightWidth: -1,
-            cyTopHeight: -1,
-            cyBottomHeight: -1,
-        };
-        // SAFETY: `margins` outlives the call; a wrong window only gives an error
-        let _ = unsafe { DwmExtendFrameIntoClientArea(HWND(window), &margins) };
     }
 
     pub fn screen_colour(x: i32, y: i32) -> Option<[u8; 3]> {
@@ -348,7 +310,6 @@ mod other {
     }
 
     pub fn take_over_autostart() {}
-    pub fn wait_for_previous() {}
     pub fn screen_colour(_: i32, _: i32) -> Option<[u8; 3]> {
         None
     }

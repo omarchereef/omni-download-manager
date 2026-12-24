@@ -367,15 +367,6 @@ async fn reads_the_list_of_odm_1() {
     let saved = o.saved();
     assert!(!saved.contains("old1") && saved.contains("1dlo"));
     assert_eq!(saved.matches("cookiesSealed").count(), 1);
-    // a test build only takes what is finished
-    let other = odm();
-    assert_eq!(
-        other
-            .app
-            .manager
-            .import_completed(&o.dir.join("downloads.json")),
-        1
-    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

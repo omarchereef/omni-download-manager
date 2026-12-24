@@ -1,28 +1,16 @@
 {
   "name": "omni-download-manager",
-  "productName": "Omni Download Manager",
-  "version": "1.5.3",
-  "description": "Fast multi-connection download manager with a Windows 11 design, smart folders, scheduler and browser extension.",
-  "main": "main/main.js",
+  "private": true,
+  "description": "Builds the browser extension and the installer of Omni Download Manager. The app itself is in app/ and crates/.",
   "author": "Omar Chereef",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test test/*.test.js",
     "icons": "node build/icons.js",
     "ext": "node build/extension.js",
-    "dist:win": "node build/extension.js && node build/package-win.js",
-    "dist:installer": "npm run dist:win && node build/make-installer.js"
+    "dist": "node build/windows.js"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.1",
-    "@fluentui/svg-icons": "^1.1.347",
-    "electron": "^45.6.1"
-  },
-  "odm": {
-    "repo": "omarchereef/omni-download-manager",
-    "fullUpdate": "1.5.3",
-    "supportUrl": "https://ba9chich.com/en/omarcherifx33"
+    "@fluentui/svg-icons": "^1.1.347"
   },
   "homepage": "https://github.com/omarchereef/omni-download-manager",
   "repository": {

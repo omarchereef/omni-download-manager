@@ -1,9 +1,9 @@
 [workspace]
-members = ["crates/odm-core", "src-tauri", "app"]
+members = ["crates/odm-core", "app"]
 resolver = "3"
 
 [workspace.package]
-version = "2.0.0-beta.1"
+version = "2.0.0"
 edition = "2024"
 license = "MIT"
 authors = ["Omar Chereef"]

@@ -1,99 +1,125 @@
+# Tests and builds ODM. On main, a new version in Cargo.toml is also published as a release (the tag is made
+# automatically), but only after the installer has updated a real 1.5.3 without losing anything.
 name: Build & release ODM
-
-# A new version in package.json pushed to main = a new release (the tag is created automatically).
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
-  build:
-    runs-on: windows-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
     steps:
       - uses: actions/checkout@v4
-      - name: Is this version already released?
-        id: ver
+      - id: v
+        run: |
+          v=$(node -p "require('./build/version')")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ] && gh release view "v$v" > /dev/null 2>&1; then
+            echo "v$v is already released, nothing to do"; echo "build=false" >> "$GITHUB_OUTPUT"
+          else echo "build=true" >> "$GITHUB_OUTPUT"; fi
+
+  checks:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: checks, cache-on-failure: true }
+      - run: cargo test --locked --workspace
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  app:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: native, cache-on-failure: true }
+      - name: NSIS
+        shell: pwsh
+        run: if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node build/windows.js
+      - name: Portable version and extensions
         shell: pwsh
         run: |
-          $v = (Get-Content package.json | ConvertFrom-Json).version
-          "version=$v" >> $env:GITHUB_OUTPUT
-          gh release view "v$v" --repo "${{ github.repository }}" *> $null
-          if ($LASTEXITCODE -eq 0) { "skip=true" >> $env:GITHUB_OUTPUT; Write-Host "v$v already released, nothing to do" }
-          else { "skip=false" >> $env:GITHUB_OUTPUT; Write-Host "Releasing v$v" }
-          exit 0
-      - uses: actions/setup-node@v4
-        if: steps.ver.outputs.skip == 'false'
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-        if: steps.ver.outputs.skip == 'false'
-      - name: Test
-        if: steps.ver.outputs.skip == 'false'
-        run: npm test
-      - name: Build ODM (portable)
-        if: steps.ver.outputs.skip == 'false'
-        run: npm run dist:win
-      - name: Install NSIS
-        if: steps.ver.outputs.skip == 'false'
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
-          Get-ChildItem "C:\Program Files (x86)\NSIS" -Filter makensis.exe | Select-Object FullName
-      - name: Build installer (NSIS, per-user, no admin rights)
-        if: steps.ver.outputs.skip == 'false'
-        shell: pwsh
-        run: |
-          $out = node build/make-installer.js 2>&1 | Out-String
-          Write-Output $out
-          if ($LASTEXITCODE -ne 0) {
-            $tail = (($out -split "`r?`n") | Select-Object -Last 30) -join '%0A'
-            Write-Output "::error title=makensis::$tail"
-            exit 1
-          }
-      - name: Package portable build and extensions
-        if: steps.ver.outputs.skip == 'false'
-        shell: pwsh
-        run: |
-          $v = (Get-Content package.json | ConvertFrom-Json).version
-          $ev = (Get-Content node_modules/electron/package.json | ConvertFrom-Json).version
-          Rename-Item dist/ODM-win32-x64 "Omni Download Manager"
-          Compress-Archive -Path "dist/Omni Download Manager" -DestinationPath "dist/ODM-$v-Windows-x64-portable.zip"
-          # small update: only the app code + the browser extension (used when Electron didn't change).
-          # Set odm.fullUpdate in package.json to a version that also changes ODM.exe (its icon, for example):
-          # that version has no small update, so ODM updates with the full installer.
-          if ((Get-Content package.json | ConvertFrom-Json).odm.fullUpdate -ne $v) {
-            New-Item -ItemType Directory dist/upd | Out-Null
-            Copy-Item "dist/Omni Download Manager/resources/app.asar" dist/upd/
-            Copy-Item -Recurse "dist/Omni Download Manager/resources/extension" dist/upd/
-            Compress-Archive -Path dist/upd/* -DestinationPath "dist/ODM-update-$v-electron-$ev.zip"
-          }
+          Compress-Archive -Path "dist/Omni Download Manager" -DestinationPath "dist/ODM-$env:VERSION-Windows-x64-portable.zip"
           # fixed names, so the README buttons always point at the newest files
-          Copy-Item "dist/ODM-Setup-$v-x64.exe" dist/ODM-Setup-x64.exe
-          Copy-Item "dist/ODM-$v-Windows-x64-portable.zip" dist/ODM-Portable-x64.zip
+          Copy-Item "dist/ODM-Setup-$env:VERSION-x64.exe" dist/ODM-Setup-x64.exe
+          Copy-Item "dist/ODM-$env:VERSION-Windows-x64-portable.zip" dist/ODM-Portable-x64.zip
+          Compress-Archive -Path extension/chromium/* -DestinationPath "dist/ODM-$env:VERSION-extension-chrome-edge-opera.zip"
+          Compress-Archive -Path extension/firefox/* -DestinationPath "dist/ODM-$env:VERSION-extension-firefox.zip"
           Get-ChildItem dist -File | Select-Object Name, Length
-          Compress-Archive -Path extension/chromium/* -DestinationPath "dist/ODM-$v-extension-chrome-edge-opera.zip"
-          Compress-Archive -Path extension/firefox/* -DestinationPath "dist/ODM-$v-extension-firefox.zip"
       - uses: actions/upload-artifact@v4
-        if: steps.ver.outputs.skip == 'false'
         with:
           name: ODM-windows
           path: |
-            dist/ODM-Setup-*.exe
-            dist/*.zip
-      - name: Publish release
-        if: steps.ver.outputs.skip == 'false'
-        uses: softprops/action-gh-release@v2
+            dist/ODM-*.exe
+            dist/ODM-*.zip
+      - name: Update a real 1.5.3
+        shell: pwsh
+        run: |
+          gh release download v1.5.3 --pattern ODM-Setup-x64.exe --dir old
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1
+          npx playwright install chromium
+          node test/e2e/upgrade.js old/ODM-Setup-x64.exe "dist/ODM-Setup-$env:VERSION-x64.exe" $env:VERSION
+      - name: Use every window, delete in every state
+        shell: powershell
+        run: |
+          Remove-Item -Recurse -Force "$env:APPDATA\ODM"
+          (Start-Process "dist\ODM-Setup-$env:VERSION-x64.exe" /S -PassThru).WaitForExit()
+          Start-Sleep 4
+          Add-Type -Path test\e2e\compare.cs -ReferencedAssemblies System.Drawing, System.Management, System.Core -OutputAssembly compare.exe -OutputType ConsoleApplication
+          $odm = "$env:LOCALAPPDATA\Programs\Omni Download Manager\ODM.exe"
+          .\compare.exe $odm "$env:APPDATA\ODM" native shots
+          .\compare.exe $odm "$env:APPDATA\ODM" tour shots light old\ODM-Setup-x64.exe
+          $server = Start-Process python test\e2e\slow.py -PassThru -WindowStyle Hidden
+          .\compare.exe $odm "$env:APPDATA\ODM" delete shots
+          $failed = $LASTEXITCODE
+          Stop-Process $server
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots }
+
+  release:
+    needs: [version, checks, app]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ODM-windows, path: dist }
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
+          tag_name: v${{ needs.version.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Omni Download Manager v${{ steps.ver.outputs.version }}
+          name: Omni Download Manager v${{ needs.version.outputs.version }}
           body_path: RELEASE_NOTES.md
-          files: |
-            dist/ODM-Setup-*.exe
-            dist/*.zip
+          files: dist/*
