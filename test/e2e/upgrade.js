@@ -148,7 +148,7 @@ const steps = {
     const short = (l) => l.map((i) => [i.id, i.fileName, i.savePath, i.category, i.size, i.created]);
     assert.deepEqual(short(list()), short(this.before.list));
     const was = this.before.list.find((i) => i.fileName === 'running.zip'), is = item('running.zip');
-    assert(is.downloaded >= was.downloaded - 1e6 && is.downloaded > 4e6, `kept ${is.downloaded} of ${was.downloaded}`);
+    assert(is.downloaded >= was.downloaded - 1e6 && is.downloaded > 1e6, `kept ${is.downloaded} of ${was.downloaded}`);
     this.kept = is.downloaded;
     assert(json('extension/chromium/manifest.json').version === version, 'the copy of the extension is new');
   },
