@@ -81,6 +81,9 @@ Mica background, Fluent icons, light and dark themes that follow Windows, your W
 ### 🪶 Light on your PC
 ODM is a native Windows app written in Rust, with no browser inside. The installer is about 8 MB, and ODM takes about 20–35 MB of memory while it waits.
 
+### ⌨️ Keyboard shortcuts
+**Ctrl + N** add a link · **Ctrl + V** add the copied link · **Ctrl + F** search · **Ctrl + A** select all · **Space** pause or resume · **Enter** open the file · **Delete** delete
+
 ### 🔄 Always up to date
 ODM checks this repository's releases and **notifies you when a new version is out**. One click in *Options › Updates* downloads and installs it, with no administrator rights needed. Your downloads list and settings are kept.
 
