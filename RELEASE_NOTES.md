@@ -1,7 +1,7 @@
 ## Omni Download Manager 2.0.0
 
 ### 🪶 Rebuilt from the ground up
-ODM is now a native Windows app, with no browser inside. It looks the same and does the same, but much lighter:
+ODM is now a native Windows app, with no browser inside. It looks the same but is much lighter:
 
 | | 1.5.3 | 2.0.0 |
 |---|---|---|
@@ -18,6 +18,9 @@ Your downloads list, unfinished downloads, settings, categories and connected br
 ### ✨ Also new
 - Updates are installed only when they match the checksum that GitHub publishes.
 - **Enter** agrees to a dialog, **Esc** closes it.
+
+### ⚠️ Not there yet
+Dragging a link from the browser onto the ODM window doesn't work in this version. Copy the link and press **Ctrl + V** in ODM instead.
 
 ### ⬇️ Downloads
 - **`ODM-Setup-x64.exe`**: the installer (recommended).
