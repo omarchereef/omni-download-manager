@@ -110,7 +110,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         settings.clone(),
         tools.clone(),
         Box::new(AccountVault::new(&data)),
-        Box::new(|p| trash::delete(p).map_err(|e| e.to_string())),
+        Arc::new(|p| trash::delete(p).map_err(|e| e.to_string())),
         Box::new(move |e| on_event(&handle, e)),
     );
     if let Some(list) = imported {

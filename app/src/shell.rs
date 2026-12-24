@@ -194,7 +194,7 @@ pub fn start(tell: &Sender) -> Result<Arc<Shell>, String> {
         settings.clone(),
         tools.clone(),
         Box::new(AccountVault::new(&data)),
-        Box::new(|p: &Path| trash::delete(p).map_err(|e| e.to_string())),
+        Arc::new(|p: &Path| trash::delete(p).map_err(|e| e.to_string())),
         Box::new(move |e| on_event(&to, &for_events, at_end.get(), e)),
     );
     if let Some(list) = imported {

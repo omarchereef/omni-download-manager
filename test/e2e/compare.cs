@@ -274,8 +274,8 @@ static class Compare {
       if (!finished) {
         var isVideo = how.StartsWith("video");
         Ask(isVideo ? "media-download" : "download", (isVideo ? video : plain).Replace("N", step.ToString()));
+        if (step == 3) for (int i = 0; i < 6; i++) { Thread.Sleep(700); Console.WriteLine(" memory while a video downloads: " + Parts()); }
         Thread.Sleep(isVideo ? 7000 : 2500);
-        if (step == 3) Console.WriteLine(" memory while a video downloads: " + Parts());
       }
       Shot(step + "a");
       if (how.Contains("cancelled")) { var b = Named("" + step + ".mp4", 3); if (b.R == 0) b = Named("Clip " + step, 3); Click(b.R - 8 - 20 - 56, b.B - 8 - 30); Thread.Sleep(900); }
@@ -286,8 +286,11 @@ static class Compare {
       Click(W - 60, 243); Thread.Sleep(400); Click(288, 65); Thread.Sleep(700); Shot(step + "b");
       Click(560, 418); Thread.Sleep(500); Shot(step + "c");
       Thread.Sleep(1500);
-      Console.WriteLine(" " + step + " " + how + ": " + start + ", with the new one " + added + ", after deleting " + Listed(data) + "; answers: " + Ask("status", "{}"));
+      int left = Listed(data);
+      if (left != added - 1) { Environment.ExitCode = 1; Console.Write(" NOT DELETED"); }
+      Console.WriteLine(" " + step + " " + how + ": " + start + ", with the new one " + added + ", after deleting " + left + "; answers: " + Ask("status", "{}"));
       Shot(step + "d");
+      if (step == 3) Console.WriteLine(" memory once it is deleted: " + Parts());
     }
     Thread.Sleep(4000);
     Console.WriteLine(" memory after: " + Parts());

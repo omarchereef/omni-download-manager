@@ -56,6 +56,11 @@ jobs:
           compare.exe "%P%\Omni Download Manager Preview\ODM-Preview.exe" "%APPDATA%\ODM Preview" tour shots light real\ODM-Setup-x64.exe
           if exist "%APPDATA%\ODM Preview\crash.txt" type "%APPDATA%\ODM Preview\crash.txt"
           exit /b 0
+      - name: Delete in every state
+        shell: cmd
+        run: |
+          start "" /b python test\e2e\slow.py
+          compare.exe "%LOCALAPPDATA%\Programs\Omni Download Manager Preview\ODM-Preview.exe" "%APPDATA%\ODM Preview" delete shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots, path: shots }

@@ -25,9 +25,12 @@ mod view;
 use std::{
     collections::HashMap,
     sync::{Arc, atomic::Ordering::Relaxed},
+    time::Duration,
 };
 
-use gpui_kit::{App, AppContext, AsyncApp, Context, QuitMode, Task, Window, px, size};
+use gpui_kit::{
+    AnyWindowHandle, App, AppContext, AsyncApp, Context, QuitMode, Task, Window, px, size,
+};
 use main_window::{MainWindow, options::Tab};
 use odm_core::View;
 use shell::{Command, Shell};
@@ -84,6 +87,19 @@ fn update<V: 'static>(
             view.update(cx, |v, cx| f(v, window, cx))
         })
         .is_ok()
+}
+
+/// Some calls to Windows handle other messages before they return, and those can bring us here while the
+/// app is still in use further up. Every window would then look closed, so wait until it is free.
+async fn until_free(any: AnyWindowHandle, cx: &mut AsyncApp) {
+    while let Err(e) = any.update(cx, |_, _, _| {}) {
+        if !e.is::<std::cell::BorrowMutError>() {
+            return;
+        }
+        cx.background_executor()
+            .timer(Duration::from_millis(5))
+            .await;
+    }
 }
 
 impl Windows {
@@ -182,6 +198,10 @@ async fn serve(
         w.show_main(cx).await;
     }
     while let Ok(command) = commands.recv().await {
+        let small = w.progress.values().map(|w| w.0);
+        if let Some(any) = w.main.iter().map(|w| w.0).chain(small).next() {
+            until_free(any, cx).await;
+        }
         let m = &core.manager;
         match command {
             Command::Show => w.show_main(cx).await,

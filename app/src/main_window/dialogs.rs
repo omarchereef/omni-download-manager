@@ -463,7 +463,10 @@ impl MainWindow {
                         .on_click(cx.listener(|this, _, window, cx| this.close_dialog(window, cx))),
                 )
             });
+        // Its own id keeps its buttons apart from the ones behind it: two "Delete" buttons with one
+        // id share their state, and the one behind swallowed every click.
         let all = row()
+            .id("dialog")
             .absolute()
             .inset_0()
             .occlude()

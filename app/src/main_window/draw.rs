@@ -189,6 +189,7 @@ impl MainWindow {
                 .bg(t.stroke_strong)
         };
         row()
+            .id("commands")
             .flex_none()
             .w_full()
             .overflow_hidden()
@@ -408,6 +409,7 @@ impl MainWindow {
             .find(|s| s.0 == self.sort)
             .map_or("Custom", |s| s.1);
         row()
+            .id("list-title")
             .flex_none()
             .items_end()
             .gap_4()
@@ -508,6 +510,7 @@ impl MainWindow {
         };
         let version = latest.version.clone();
         let strip = row()
+            .id("new-version")
             .flex_none()
             .mx_4()
             .mt_3()
@@ -1146,7 +1149,7 @@ impl MainWindow {
         let picture = picture.unwrap_or_else(|| self.tile_of(&v.category, 36.).into_any_element());
         let act = |mark: &'static str, label: &'static str, f: Act| {
             let v = v.clone();
-            button(format!("details-{label}"), &t, false)
+            button(label, &t, false)
                 .h(px(28.))
                 .px(px(10.))
                 .text_size(px(13.))
@@ -1239,6 +1242,7 @@ impl MainWindow {
                 }))
         };
         row()
+            .id("details")
             .flex_none()
             .items_start()
             .gap_6()

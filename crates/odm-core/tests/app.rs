@@ -213,7 +213,7 @@ fn odm_in(dir: PathBuf) -> Odm {
         settings.clone(),
         tools.clone(),
         Box::new(Upside),
-        Box::new(|p| fs::remove_file(p).map_err(|e| e.to_string())),
+        Arc::new(|p| fs::remove_file(p).map_err(|e| e.to_string())),
         Box::new(move |e| match e {
             Event::Completed(v) => c.add(format!("completed {}", v.file_name)),
             Event::Failed(v) => c.add(format!("failed {}", v.error)),

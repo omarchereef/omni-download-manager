@@ -40,7 +40,7 @@ pub enum Event {
     Failed(View),
 }
 
-type Trash = Box<dyn Fn(&Path) -> Result<(), String> + Send + Sync>;
+type Trash = Arc<dyn Fn(&Path) -> Result<(), String> + Send + Sync>;
 
 pub struct Manager {
     me: Weak<Self>,
@@ -984,7 +984,11 @@ impl Manager {
             for wait in [0, 250, 1000] {
                 tokio::time::sleep(Duration::from_millis(wait)).await;
                 result = if done {
-                    (self.trash)(&f)
+                    // Windows can take long for this, and must not hold up the downloads meanwhile
+                    let (trash, f) = (self.trash.clone(), f.clone());
+                    tokio::task::spawn_blocking(move || trash(&f))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
                 } else {
                     fs::remove_file(&f).map_err(|e| e.to_string())
                 };

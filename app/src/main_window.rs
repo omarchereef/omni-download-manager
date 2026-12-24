@@ -794,7 +794,7 @@ mod tests {
             settings,
             Arc::new(odm_core::Tools::new(dir.join("tools"))),
             Box::new(odm_core::AccountVault::new(&dir)),
-            Box::new(|_| Ok(())),
+            Arc::new(|_| Ok(())),
             Box::new(|_| {}),
         );
         let _ = std::fs::remove_dir_all(&dir);
