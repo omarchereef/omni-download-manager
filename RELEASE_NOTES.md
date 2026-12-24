@@ -1,18 +1,28 @@
-## Omni Download Manager 1.5.3
+## Omni Download Manager 2.0.0
 
-### 🎨 New logo
-A simpler ODM logo: a plain circle with a bigger arrow, easy to recognise in the title bar, the taskbar, the tray and the browser toolbar. This update downloads the full installer, because the icon of the app itself changes too.
+### 🪶 Rebuilt from the ground up
+ODM is now a native Windows app, with no browser inside. It looks the same and does the same, but much lighter:
 
-Reload the browser extension to see its new icon.
+| | 1.5.3 | 2.0.0 |
+|---|---|---|
+| Installer | 105 MB | about 8 MB |
+| Memory with the window open | about 100 MB | about 20–35 MB |
 
-> **If you have 1.5.1 or older:** ODM moved to a new GitHub address, so download the installer below and run it once. Your downloads list, settings and connected browsers are kept, and later updates arrive inside the app as usual.
+While a video downloads, Task Manager also counts yt-dlp, the program that fetches it. It closes when the download ends.
 
-Coming from 1.5.0 or older? Also reload the browser extension after installing, then choose **Allow** when ODM asks to connect the browser. See the [1.5.1 notes](https://github.com/omarchereef/omni-download-manager/releases/tag/v1.5.1).
+### 🔄 Updating from 1.5
+Your downloads list, unfinished downloads, settings, categories and connected browsers are kept. ODM removes the files of the old version by itself. The browser extension keeps working; reload it when ODM asks, so it has the same version as the app.
+
+> **If you have 1.5.1 or older:** ODM moved to a new GitHub address, so download the installer below and run it once. Later updates arrive inside the app as usual.
+
+### ✨ Also new
+- Updates are installed only when they match the checksum that GitHub publishes.
+- **Enter** agrees to a dialog, **Esc** closes it.
 
 ### ⬇️ Downloads
 - **`ODM-Setup-x64.exe`**: the installer (recommended).
 - **`ODM-Portable-x64.zip`**: the portable version.
-- **`ODM-1.5.3-extension-…zip`**: the browser extension.
+- **`ODM-2.0.0-extension-…zip`**: the browser extension.
 
 ### 💜 Support
 ODM is free. If it helps you, a tip on **[Ba9chich](https://ba9chich.com/en/omarcherifx33)** means a lot.

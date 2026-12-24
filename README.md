@@ -28,7 +28,7 @@ Multi-connection downloads · smart categories · card view with previews · vid
   <tr>
     <td><b>Source code</b><br><sub>For developers only</sub></td>
     <td align="center"><a href="https://github.com/omarchereef/omni-download-manager/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/Download-Source%20.zip-555E6B?style=flat-square&logo=github&logoColor=white" alt="Download the source code"></a></td>
-    <td>Node.js 22</td>
+    <td>Rust, Node.js 22</td>
   </tr>
 </table>
 
@@ -78,6 +78,9 @@ Mica background, Fluent icons, light and dark themes that follow Windows, your W
 - A **scheduler** and queue: start and stop times, chosen days, how many downloads run at once, and shutdown, sleep or exit when it's done.
 - Speed limit, tray mode, notifications, clipboard watching, and it keeps the PC awake while downloading.
 
+### 🪶 Light on your PC
+ODM is a native Windows app written in Rust, with no browser inside. The installer is about 8 MB, and ODM takes about 20–35 MB of memory while it waits.
+
 ### 🔄 Always up to date
 ODM checks this repository's releases and **notifies you when a new version is out**. One click in *Options › Updates* downloads and installs it, with no administrator rights needed. Your downloads list and settings are kept.
 
@@ -109,33 +112,34 @@ You can also ⭐ **star this repository**, report bugs, suggest ideas in [Issues
 ---
 
 ## 🛠️ Build from source
-Requirements: Node.js 20+ (and NSIS to build the installer).
+Requirements on Windows: [Rust](https://rustup.rs) (the newest stable version), Node.js 22 (for the icons and the browser extension) and [NSIS](https://nsis.sourceforge.io) for the installer.
 
 ```bash
-npm install
-npm start                 # run in development
-npm test                  # run the tests
-npm run dist:win          # → dist/ODM-win32-x64/ODM.exe (portable)
-npm run dist:installer    # → dist/ODM-Setup-x.y.z-x64.exe (needs NSIS: choco install nsis / apt install nsis)
+npm ci
+npm run ext               # → extension/chromium and extension/firefox
+cargo run -p odm-app      # run in development
+cargo test --workspace    # run the tests
+npm run dist              # → dist/Omni Download Manager/ODM.exe and dist/ODM-Setup-x.y.z-x64.exe
 ```
 
-**Releasing:** raise `version` in `package.json` and push to `main`. The GitHub Action builds the installer, the portable zip and the extension packages, creates the tag and publishes the release (with the text from `RELEASE_NOTES.md`). Every installed copy of ODM then gets an update notification.
+**Releasing:** raise `version` in `Cargo.toml`, write `RELEASE_NOTES.md` and push to `main`. The GitHub Action builds the installer, the portable zip and the extension packages, and updates a real ODM 1.5.3 on a Windows machine to check that nothing is lost. Then it creates the tag and publishes the release. Every installed copy of ODM gets an update notification.
 
 ```
-Browser extension ──HTTP 127.0.0.1:6812──► ODM (Electron)
-  content script · background              ├─ engine.js     multi-connection downloader
-                                           ├─ media.js      yt-dlp formats & downloads
-                                           ├─ manager.js    list, queue, categories
-                                           ├─ pagesaver.js  offline web pages
-                                           ├─ updater.js    GitHub Releases updates
-                                           └─ renderer/     Windows 11 UI
+Browser extension ──HTTP 127.0.0.1:6812──► ODM
+  extension/src                             ├─ app/               the windows, the tray, what only Windows can do
+                                            └─ crates/odm-core/   everything else, with its tests
+                                                ├─ engine.rs      multi-connection downloader
+                                                ├─ media.rs       yt-dlp formats & downloads
+                                                ├─ manager.rs     list, queue, categories
+                                                ├─ pagesaver.rs   offline web pages
+                                                └─ updater.rs     updates from GitHub Releases
 ```
 The local API answers only on `127.0.0.1` and refuses requests from web pages. A browser extension must be approved once in ODM (it then proves itself with a secret token), so other extensions can't control the app. Cookies are sent only to the site they belong to, and are stored encrypted.
 
 ## Credits
 Created by **Omar Chereef** · [Ba9chich](https://ba9chich.com/en/omarcherifx33) · [Instagram](https://www.instagram.com/omar_chereef/) · [TikTok](https://www.tiktok.com/@omar_chereef)
 
-Built with [Electron](https://www.electronjs.org/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), [Deno](https://deno.com/) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT).
+Built with [Rust](https://www.rust-lang.org/), [GPUI](https://crates.io/crates/gpui), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), [Deno](https://deno.com/) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT).
 
 ## License
 MIT © Omar Chereef
