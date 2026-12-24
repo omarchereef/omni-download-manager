@@ -304,7 +304,8 @@ async fn the_servers_name_decides_the_folder() {
     };
     let v = o.ends(&m.add(chosen).unwrap()).await;
     assert_eq!(v.save_path, o.dir.join("here").join("mine.bin"));
-    assert_eq!(o.calls.count("completed"), 3);
+    // the notice comes a moment after the status
+    until(|| o.calls.count("completed") == 3).await;
     assert!(m.add(new("file:///etc/passwd".into())).is_err());
 }
 
